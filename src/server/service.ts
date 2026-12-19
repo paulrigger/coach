@@ -85,14 +85,17 @@ export function suggestions(db: Db, opts: { location: DayLocation; reroll?: bool
   // Vorschlag bleibt über den Tag stabil, außer „Andere Vorschläge“.
   const existing = db.prepare('SELECT * FROM daily_suggestions WHERE date = ? AND location = ? ORDER BY rank').all(date, location) as any[];
   const byId = new Map(boot.workouts.map((w) => [w.id, w]));
-  if (existing.length > 0 && !opts.reroll) {
+  // Stabil über den Tag, außer Level oder Garmin-Verfügbarkeit ändern sich (dann neu wählen, Begründung immer aktuell).
+  const stored = existing.length > 0 ? parseJson<any>(existing[0].inputs_json, {}) : null;
+  const stale = stored === null || stored.level !== limit.maxLevel || (stored.garminAgeH == null) !== (inputs.garminAgeH == null);
+  if (existing.length > 0 && !opts.reroll && !stale) {
     const cards = existing.map((r) => ({
       ...candidateOf(byId.get(r.workout_id)!, lastDoneMap(db)),
       highlighted: r.is_highlighted === 1,
       tooHard: !allowedLevel(byId.get(r.workout_id)!.intensity, limit.maxLevel),
       workout: byId.get(r.workout_id) ?? null,
     }));
-    return { date, location, level: limit.maxLevel, reason: existing[0].reason, garmin, flags: limit.flags, cards, cached: true };
+    return { date, location, level: limit.maxLevel, reason, garmin, flags: limit.flags, cards, cached: true };
   }
 
   const lastDone = lastDoneMap(db);
