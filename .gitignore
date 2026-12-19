@@ -7,3 +7,4 @@ data/
 *.db-shm
 # Lokaler Build-Log des Sync-Skripts
 .last_build.log
+.deployed_rev
