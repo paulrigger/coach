@@ -5,3 +5,5 @@ data/
 *.db
 *.db-wal
 *.db-shm
+# Lokaler Build-Log des Sync-Skripts
+.last_build.log

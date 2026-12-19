@@ -1,0 +1,10 @@
+[Unit]
+Description=Coach: alle 5 min auf neuen Stand prüfen
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=coach-sync.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Coach: Stand von GitHub holen und Container neu bauen
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pi
+WorkingDirectory=/home/pi/dev/coach
+ExecStart=/home/pi/dev/coach/deploy/pi/sync.sh
