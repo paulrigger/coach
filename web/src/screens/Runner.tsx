@@ -262,7 +262,7 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
       </header>
       <div className="run-title">
         <div className="mono label">
-          {FORMAT_LABEL[w.format]} · {CAT_LABEL[w.category]} · {INTENSITY_LABEL[w.intensity]}
+          {[...new Set([FORMAT_LABEL[w.format], CAT_LABEL[w.category]])].join(' · ')} · {INTENSITY_LABEL[w.intensity]}
         </div>
         <h1 className="display title">{w.name}</h1>
       </div>
@@ -453,6 +453,11 @@ function StrengthView({ w, names, rec, now, onCue, lastEntries, onToggle }: any)
   const resting = p.setRestEndMs !== null;
   const left = resting ? Math.max(0, Math.ceil(((p.setRestEndMs ?? now) - now) / 1000)) : 0;
   const steps = flatSteps(w, names);
+  // Eingaben je Satz, vorausgefüllt mit dem letzten Mal. Abgehakte Sätze stehen in den Einträgen.
+  const [draft, setDraft] = useState<Record<string, { w: number; r: number }>>({});
+  const valueOf = (key: string, fallbackW: number, fallbackR: number) => draft[key] ?? { w: fallbackW, r: fallbackR };
+  const update = (key: string, cur: { w: number; r: number }, patch: Partial<{ w: number; r: number }>) =>
+    setDraft((d) => ({ ...d, [key]: { ...cur, ...patch } }));
   return (
     <div className="strength">
       {resting && <div className="rest-bar mono">PAUSE {clock(left)}</div>}
@@ -468,17 +473,29 @@ function StrengthView({ w, names, rec, now, onCue, lastEntries, onToggle }: any)
             <div className="mono dim small">{targetText(s)}{item?.target_weight_kg ? ` · ${item.target_weight_kg} KG` : ''}</div>
             {Array.from({ length: sets }, (_, i) => {
               const set = i + 1;
+              const key = `${s.position}:${set}`;
               const done = rec.entries.find((e: any) => e.kind === 'set' && e.item_position === s.position && e.round_or_set === set);
               const prev = lastEntries.find((e: any) => e.kind === 'set' && e.item_position === s.position && e.round_or_set === set);
-              const weight = done?.weight_kg ?? prev?.weight_kg ?? item?.target_weight_kg ?? 0;
-              const reps = done?.reps ?? prev?.reps ?? item?.reps ?? 0;
+              const cur = done
+                ? { w: done.weight_kg ?? 0, r: done.reps ?? 0 }
+                : valueOf(key, prev?.weight_kg ?? item?.target_weight_kg ?? 0, prev?.reps ?? item?.reps ?? 0);
+              const step = cur.w >= 10 ? 2 : 1;
               return (
                 <div key={set} className={`set-row ${done ? 'done' : ''}`}>
                   <span className="mono">{String(set).padStart(2, '0')}</span>
-                  <span className="mono set-val">{weight ? `${weight} KG` : '–'}</span>
-                  <span className="mono set-val">{reps ? `${reps} WDH` : ''}</span>
+                  <div className="kg-stepper">
+                    <button className="step" disabled={!!done} onClick={() => update(key, cur, { w: Math.max(0, cur.w - step) })} aria-label="Gewicht minus">−</button>
+                    <input className="mono num" inputMode="decimal" disabled={!!done} value={cur.w || ''} aria-label="Gewicht in kg"
+                      onChange={(e) => update(key, cur, { w: Number(e.target.value.replace(',', '.')) || 0 })} />
+                    <button className="step" disabled={!!done} onClick={() => update(key, cur, { w: cur.w + step })} aria-label="Gewicht plus">+</button>
+                  </div>
+                  <div className="reps-field">
+                    <input className="mono num" inputMode="numeric" disabled={!!done} value={cur.r || ''} aria-label="Wiederholungen"
+                      onChange={(e) => update(key, cur, { r: Number(e.target.value) || 0 })} />
+                    <span className="mono small dim">WDH</span>
+                  </div>
                   <button className={`check ${done ? 'on' : ''}`} aria-label={`Satz ${set} erledigt`}
-                    onClick={() => onToggle(s.position, set, reps || null, weight || null, item?.rest_s ?? null)}>
+                    onClick={() => onToggle(s.position, set, cur.r || null, cur.w || null, item?.rest_s ?? null)}>
                     {done ? '■' : '□'}
                   </button>
                 </div>

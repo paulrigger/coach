@@ -35,8 +35,10 @@ const db = new DatabaseSync(src, { readOnly: true });
 await backup(db, dest);
 db.close();
 
-// Prüfung: die Kopie muss lesbar und konsistent sein.
-const check = new DatabaseSync(dest, { readOnly: true });
+// Prüfung: die Kopie muss lesbar und konsistent sein. Danach ohne WAL ablegen,
+// damit neben jedem Stand nur die .db-Datei liegt.
+const check = new DatabaseSync(dest);
+check.exec('PRAGMA journal_mode=DELETE');
 const ok = check.prepare('PRAGMA integrity_check').get().integrity_check === 'ok';
 check.close();
 if (!ok) {
