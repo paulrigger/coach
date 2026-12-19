@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { garminStartMs, matchSessions, toActivityRows, toDailyRow } from './garmin.ts';
+import { garminStartMs, matchSessions, toActivityRows, toDailyRow, toLoadFocus } from './garmin.ts';
 
 test('readiness: the latest snapshot of the day counts, morning values fill the rest', () => {
   const readiness = [
@@ -52,4 +52,23 @@ test('matching: session overlapping an activity within ±15 min, nearest start w
   assert.equal(m.get('a'), '2');
   assert.equal(m.has('b'), false);
   assert.equal(m.has('c'), false);
+});
+
+test('load focus: three levels in Garmin order, status from target range', () => {
+  const lf = toLoadFocus({
+    aerobic_low: { load: 541.3, target_min: 126, target_max: 337, status: 'above' },
+    aerobic_high: { load: 95.8, target_min: 260, target_max: 471, status: 'below' },
+    anaerobic: { load: 81.9, target_min: 0, target_max: 211, status: 'within' },
+  });
+  assert.ok(lf);
+  assert.deepEqual(lf!.map((l) => l.key), ['anaerobic', 'aerobicHigh', 'aerobicLow']);
+  assert.equal(lf![1].status, 'below');
+  assert.equal(lf![2].status, 'above');
+  assert.equal(lf![0].status, 'within');
+  assert.equal(lf![1].label, 'Hoch Aerob');
+});
+
+test('load focus: incomplete data gives null, not a guess', () => {
+  assert.equal(toLoadFocus({ anaerobic: { load: 1, target_min: 0, target_max: 2 } }), null);
+  assert.equal(toLoadFocus(null), null);
 });

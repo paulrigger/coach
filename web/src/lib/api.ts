@@ -1,5 +1,5 @@
 // Netzwerkzugriff mit Offline-Cache. Antwort 401 → Login-Maske.
-import type { Bootstrap, DayLocation, SessionPayload, Workout } from '../../../src/shared/types.ts';
+import type { Bootstrap, DayLocation, LoadFocus, SessionPayload, Workout } from '../../../src/shared/types.ts';
 import { kv } from './idb.ts';
 
 export class AuthError extends Error {}
@@ -10,7 +10,7 @@ export interface Suggestion {
   location: DayLocation;
   level: 'pause' | 'easy' | 'moderate' | 'hard';
   reason: string;
-  garmin: { available: boolean; ageH: number | null; stale: boolean };
+  garmin: { available: boolean; ageH: number | null; stale: boolean; load: LoadFocus[] | null };
   flags: string[];
   cards: {
     id: number; category: string; intensity: 'easy' | 'moderate' | 'hard'; highlighted: boolean; tooHard: boolean;
@@ -60,7 +60,8 @@ export const api = {
   async suggestions(location: DayLocation, reroll = false): Promise<Suggestion> {
     const key = `suggestions:${location}`;
     try {
-      const s = await call<Suggestion>('GET', `/api/suggestions?location=${location}${reroll ? '&reroll=1' : ''}`);
+      // Serverseitiges Tages-Cache-Flag ist kein Offline-Hinweis: nur das Gerät setzt cached bei Offline.
+      const s = { ...(await call<Suggestion>('GET', `/api/suggestions?location=${location}${reroll ? '&reroll=1' : ''}`)), cached: false };
       await kv.set(key, s);
       return s;
     } catch (e) {

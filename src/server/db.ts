@@ -7,6 +7,7 @@ export function openDb(path: string): Db {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
   migrate(db);
+  migrateColumns(db);
   seedIfEmpty(db);
   return db;
 }
@@ -135,6 +136,12 @@ function migrate(db: Db) {
     raw_json TEXT
   );
   `);
+}
+
+/** Spalten, die nach dem ersten Start dazukamen (CREATE TABLE IF NOT EXISTS ändert bestehende Tabellen nicht). */
+function migrateColumns(db: Db) {
+  const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
+  if (!cols('garmin_daily').includes('load_json')) db.exec('ALTER TABLE garmin_daily ADD COLUMN load_json TEXT');
 }
 
 function seedIfEmpty(db: Db) {

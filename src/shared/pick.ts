@@ -22,7 +22,7 @@ export const isEasyOption = (c: Candidate) =>
 export function pickCards(
   candidates: Candidate[],
   maxLevel: Level,
-  opts: { excludeId?: number | null; rng?: () => number; count?: number } = {},
+  opts: { excludeId?: number | null; rng?: () => number; count?: number; focusHighAerobic?: boolean } = {},
 ): { cards: Card[]; highlightId: number | null } {
   const count = opts.count ?? 4;
   const rng = opts.rng ?? Math.random;
@@ -35,7 +35,7 @@ export function pickCards(
     .map((x) => x.c);
 
   // Eine Karte je Kategorie, danach auffüllen.
-  const picked: Candidate[] = [];
+  let picked: Candidate[] = [];
   const seenCat = new Set<Category>();
   for (const c of ranked) {
     if (picked.length >= count) break;
@@ -53,6 +53,21 @@ export function pickCards(
   if (!picked.some(isEasyOption)) {
     const easy = ranked.find((c) => isEasyOption(c) && !picked.includes(c));
     if (easy && picked.length > 0) picked[picked.length - 1] = easy;
+  }
+
+  // Hoch Aerob zu gering: eine passende Ausdauer-Einheit mit hoher aerober Belastung nach vorn (Empfehlung).
+  if (opts.focusHighAerobic && maxLevel !== 'pause') {
+    const want = (c: Candidate) => c.category === 'cardio' && c.intensity !== 'easy' && allowed(c.intensity, maxLevel);
+    let w = picked.find(want);
+    if (!w) {
+      const extra = ranked.find((c) => want(c) && !picked.includes(c));
+      if (extra && picked.length > 0) {
+        // die letzte Karte weichen, außer sie ist die einzige lockere Option
+        const idx = [...picked.keys()].reverse().find((i) => !isEasyOption(picked[i]) || picked.filter(isEasyOption).length > 1);
+        if (idx !== undefined) { picked[idx] = extra; w = extra; }
+      }
+    }
+    if (w) picked = [w, ...picked.filter((c) => c !== w)];
   }
 
   // Empfehlung: erste passende Karte. Bei Pause keine Hervorhebung einer harten Einheit.

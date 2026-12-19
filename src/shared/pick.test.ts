@@ -59,3 +59,15 @@ test('pause: nothing highlighted', () => {
   const { highlightId } = pickCards(pool, 'pause', { rng });
   assert.equal(highlightId, null);
 });
+
+test('focus on high aerobic: a cardio session above easy is highlighted first', () => {
+  const cands = [c(1, 'kettlebell', 'hard'), c(2, 'cardio', 'easy'), c(3, 'cardio', 'hard'), c(4, 'mobility', 'easy')];
+  const { cards, highlightId } = pickCards(cands, 'hard', { focusHighAerobic: true, rng: () => 0.5, count: 3 });
+  assert.equal(highlightId, 3);
+  assert.equal(cards[0].id, 3);
+});
+test('focus without a matching cardio session changes nothing', () => {
+  const cands = [c(1, 'kettlebell', 'hard'), c(2, 'mobility', 'easy')];
+  const { highlightId } = pickCards(cands, 'hard', { focusHighAerobic: true, rng: () => 0.5 });
+  assert.equal(highlightId, 1);
+});

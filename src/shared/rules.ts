@@ -1,6 +1,6 @@
 // Tagesregeln als reine Funktionen. Alle Schwellen stehen hier, nicht in Komponenten.
 // Das sind Startwerte zum Nachjustieren, keine Garmin-Vorgaben.
-import type { Intensity } from './types.ts';
+import type { Intensity, LoadFocus } from './types.ts';
 
 export type Level = 'pause' | Intensity;
 const ORDER: Level[] = ['pause', 'easy', 'moderate', 'hard'];
@@ -29,6 +29,8 @@ export interface DayInputs {
   garminAgeH: number | null;
   /** Stunden seit der letzten harten Einheit, null = keine. */
   lastHardHoursAgo: number | null;
+  /** Belastungsfokus aus Garmin, null = nicht vorhanden. */
+  loadBalance?: LoadFocus[] | null;
 }
 
 export interface DayLimit {
@@ -37,6 +39,8 @@ export interface DayLimit {
   reasons: string[];
   /** Kennzeichnungen: no-garmin | stale | no-readiness. */
   flags: string[];
+  /** Hoch-Aerob zu gering: eine Ausdauer-Einheit mit hoher aerober Belastung hervorheben. */
+  focusHighAerobic: boolean;
   /** Eingaben, die tatsächlich gewirkt haben (für inputs_json). */
   used: Partial<DayInputs>;
 }
@@ -88,7 +92,24 @@ export function dailyLimit(input: DayInputs, rules = RULES): DayLimit {
     reasons.push(`Erholungszeit ${input.recoveryTimeH} h`);
   }
 
-  return { maxLevel: max, reasons, flags, used };
+  // Belastungsfokus: nur mit frischen Garmin-Werten. Anaerob über dem Ziel → nicht hart.
+  let focusHighAerobic = false;
+  const lb = input.loadBalance ?? null;
+  if (fresh && lb) {
+    used.loadBalance = lb;
+    const hi = lb.find((l) => l.key === 'aerobicHigh');
+    if (hi && hi.status === 'below') {
+      focusHighAerobic = true;
+      reasons.push('Hoch Aerob zu gering');
+    }
+    const an = lb.find((l) => l.key === 'anaerobic');
+    if (an && an.status === 'above') {
+      max = capTo(max, 'moderate');
+      reasons.push('Anaerob über Ziel');
+    }
+  }
+
+  return { maxLevel: max, reasons, flags, focusHighAerobic, used };
 }
 
 export const LEVEL_LABEL: Record<Level, string> = {
@@ -117,6 +138,9 @@ export function reasonSentence(limit: DayLimit): string {
   if (limit.used.sleepScore !== undefined) parts.push(`Schlaf ${limit.used.sleepScore}`);
   if (limit.used.lastHardHoursAgo !== undefined) parts.push(`harte Einheit vor ${Math.round(limit.used.lastHardHoursAgo!)} h`);
   if (limit.used.recoveryTimeH !== undefined) parts.push(`Erholung ${limit.used.recoveryTimeH} h`);
+  if (limit.focusHighAerobic) parts.push('Hoch Aerob zu gering');
+  const an = limit.used.loadBalance?.find((l) => l.key === 'anaerobic');
+  if (an && an.status === 'above') parts.push('Anaerob über Ziel');
   const verdict = `heute ${LEVEL_LABEL[limit.maxLevel]}`;
   if (limit.flags.includes('no-garmin')) {
     return `Ohne Garmin-Daten: nur eigener Verlauf, ${verdict}`;

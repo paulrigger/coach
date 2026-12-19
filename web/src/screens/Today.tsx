@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Bootstrap, DayLocation, Workout } from '../../../src/shared/types.ts';
+import type { Bootstrap, DayLocation, LoadFocus, Workout } from '../../../src/shared/types.ts';
 import { api, type Suggestion } from '../lib/api.ts';
 import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL } from '../lib/util.ts';
 import type { SessionRecord } from '../lib/sessions.ts';
@@ -18,6 +18,31 @@ interface Props {
   resume: SessionRecord | null;
   onResume: () => void;
   refreshKey: number;
+}
+
+/** Belastungsfokus aus Garmin: Ist-Last je Stufe gegen den Zielbereich (4 Wochen). */
+function LoadFocusBlock({ items }: { items: LoadFocus[] }) {
+  const word = { below: 'ZU GERING', within: 'IM ZIEL', above: 'ZU HOCH' } as const;
+  return (
+    <section className="load-focus">
+      <span className="mono label">BELASTUNGSFOKUS · 4 WOCHEN</span>
+      {items.map((l) => {
+        const scale = Math.max(l.max, l.load) * 1.1 || 1;
+        const at = (x: number) => `${Math.min(100, (x / scale) * 100)}%`;
+        return (
+          <div className="load-row" key={l.key}>
+            <span className="load-name">{l.label}</span>
+            <span className="mono load-val">{Math.round(l.load)}</span>
+            <span className="load-bar" role="img" aria-label={`${l.label} ${Math.round(l.load)}, Ziel ${l.min} bis ${l.max}`}>
+              <span className="load-target" style={{ left: at(l.min), width: `calc(${at(l.max)} - ${at(l.min)})` }} />
+              <span className={`load-fill ${l.status}`} style={{ width: at(l.load) }} />
+            </span>
+            <span className={`mono small load-state ${l.status}`}>{word[l.status]}</span>
+          </div>
+        );
+      })}
+    </section>
+  );
 }
 
 export function Today({ boot, location, setLocation, open, resume, onResume, refreshKey }: Props) {
@@ -50,6 +75,8 @@ export function Today({ boot, location, setLocation, open, resume, onResume, ref
         <span className="mono small">{ageText(s?.garmin.ageH ?? null)}</span>
         <span className="mono small dim">{boot.cached || s?.cached ? 'OFFLINE · STAND VOM GERÄT' : ''}</span>
       </div>
+
+      {s?.garmin.load && <LoadFocusBlock items={s.garmin.load} />}
 
       <div className="loc-switch" role="tablist" aria-label="Tageslage">
         {LOCS.map((l) => (
@@ -86,6 +113,10 @@ export function Today({ boot, location, setLocation, open, resume, onResume, ref
             <span className="go">STARTEN →</span>
           </span>
         </button>
+      )}
+
+      {!highlight && s && s.cards.length > 0 && s.level !== 'pause' && (
+        <p className="pad mono small dim">{s.reason}.</p>
       )}
 
       <div className="alts">

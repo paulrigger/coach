@@ -78,3 +78,25 @@ test('reason sentence contains the numbers that drove the verdict', () => {
   const none = dailyLimit({ readiness: null, sleepScore: null, recoveryTimeH: null, garminAgeH: null, lastHardHoursAgo: null });
   assert.match(reasonSentence(none), /Ohne Garmin-Daten/);
 });
+
+const load = (aerobicHigh: 'below' | 'within' | 'above', anaerobic: 'below' | 'within' | 'above' = 'within') => [
+  { key: 'anaerobic' as const, label: 'Anaerob', load: 82, min: 0, max: 211, status: anaerobic },
+  { key: 'aerobicHigh' as const, label: 'Hoch Aerob', load: 96, min: 260, max: 471, status: aerobicHigh },
+  { key: 'aerobicLow' as const, label: 'Leicht Aerob', load: 541, min: 126, max: 337, status: 'above' as const },
+];
+
+test('load focus: Hoch Aerob below target asks for a high-aerobic session, level unchanged', () => {
+  const l = dailyLimit(with_({ loadBalance: load('below') }));
+  assert.equal(l.focusHighAerobic, true);
+  assert.equal(l.maxLevel, 'hard');
+  assert.match(reasonSentence(l), /Hoch Aerob zu gering/);
+});
+test('load focus: Anaerob above target caps at moderate', () => {
+  const l = dailyLimit(with_({ loadBalance: load('within', 'above') }));
+  assert.equal(l.maxLevel, 'moderate');
+  assert.equal(l.focusHighAerobic, false);
+});
+test('load focus: stale Garmin data does not use the load balance', () => {
+  const l = dailyLimit(with_({ garminAgeH: 30, loadBalance: load('below') }));
+  assert.equal(l.focusHighAerobic, false);
+});

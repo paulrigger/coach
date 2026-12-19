@@ -94,3 +94,14 @@ export interface SessionPayload {
   note: string | null;
   entries: SessionEntry[];
 }
+
+/** Belastungsfokus aus Garmin (Trainingsstatus, 4 Wochen): Ist-Last und Zielbereich je Stufe. */
+export type LoadKey = 'anaerobic' | 'aerobicHigh' | 'aerobicLow';
+export interface LoadFocus {
+  key: LoadKey;
+  label: string;
+  load: number;
+  min: number;
+  max: number;
+  status: 'below' | 'within' | 'above';
+}

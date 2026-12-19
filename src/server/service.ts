@@ -1,7 +1,7 @@
 import type { Db } from './db.ts';
 import { dailyLimit, isHardSession, reasonSentence, type DayInputs, type DayLimit } from '../shared/rules.ts';
 import { pickCards, type Card, type Candidate } from '../shared/pick.ts';
-import type { Bootstrap, DayLocation, Equipment, Exercise, SessionPayload, Workout, WorkoutItem, WorkoutLocation } from '../shared/types.ts';
+import type { Bootstrap, DayLocation, Equipment, Exercise, LoadFocus, SessionPayload, Workout, WorkoutItem, WorkoutLocation } from '../shared/types.ts';
 
 const parseJson = <T>(s: string, fallback: T): T => { try { return JSON.parse(s) as T; } catch { return fallback; } };
 
@@ -64,7 +64,7 @@ export interface SuggestionResponse {
   location: DayLocation;
   level: DayLimit['maxLevel'];
   reason: string;
-  garmin: { available: boolean; ageH: number | null; stale: boolean };
+  garmin: { available: boolean; ageH: number | null; stale: boolean; load: LoadFocus[] | null };
   flags: string[];
   cards: (Card & { workout: Workout | null })[];
   cached: boolean;
@@ -80,14 +80,15 @@ export function suggestions(db: Db, opts: { location: DayLocation; reroll?: bool
   const inputs = dayInputs(db, now);
   const limit = dailyLimit(inputs);
   const reason = reasonSentence(limit);
-  const garmin = { available: inputs.garminAgeH !== null, ageH: inputs.garminAgeH, stale: limit.flags.includes('stale') };
+  const garmin = { available: inputs.garminAgeH !== null, ageH: inputs.garminAgeH, stale: limit.flags.includes('stale'), load: inputs.loadBalance ?? null };
 
   // Vorschlag bleibt über den Tag stabil, außer „Andere Vorschläge“.
   const existing = db.prepare('SELECT * FROM daily_suggestions WHERE date = ? AND location = ? ORDER BY rank').all(date, location) as any[];
   const byId = new Map(boot.workouts.map((w) => [w.id, w]));
   // Stabil über den Tag, außer Level oder Garmin-Verfügbarkeit ändern sich (dann neu wählen, Begründung immer aktuell).
   const stored = existing.length > 0 ? parseJson<any>(existing[0].inputs_json, {}) : null;
-  const stale = stored === null || stored.level !== limit.maxLevel || (stored.garminAgeH == null) !== (inputs.garminAgeH == null);
+  const stale = stored === null || stored.level !== limit.maxLevel || (stored.garminAgeH == null) !== (inputs.garminAgeH == null)
+    || Boolean(stored.focus) !== limit.focusHighAerobic;
   if (existing.length > 0 && !opts.reroll && !stale) {
     const cards = existing.map((r) => ({
       ...candidateOf(byId.get(r.workout_id)!, lastDoneMap(db)),
@@ -109,6 +110,7 @@ export function suggestions(db: Db, opts: { location: DayLocation; reroll?: bool
   const usePool = opts.reroll && fresh.length >= 3 ? fresh : pool;
 
   const { cards: picked, highlightId } = pickCards(usePool, limit.maxLevel, {
+    focusHighAerobic: limit.focusHighAerobic,
     excludeId: lastSessionWorkout, rng: opts.rng,
   });
 
@@ -117,7 +119,7 @@ export function suggestions(db: Db, opts: { location: DayLocation; reroll?: bool
   try {
     db.prepare('DELETE FROM daily_suggestions WHERE date = ? AND location = ?').run(date, location);
     const ins = db.prepare('INSERT INTO daily_suggestions (date, location, workout_id, rank, is_highlighted, reason, inputs_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-    picked.forEach((c, i) => ins.run(date, location, c.id, i + 1, c.highlighted ? 1 : 0, reason, JSON.stringify({ ...inputs, level: limit.maxLevel }), createdAt));
+    picked.forEach((c, i) => ins.run(date, location, c.id, i + 1, c.highlighted ? 1 : 0, reason, JSON.stringify({ ...inputs, level: limit.maxLevel, focus: limit.focusHighAerobic }), createdAt));
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 
@@ -157,6 +159,7 @@ export function dayInputs(db: Db, now: Date): DayInputs {
     recoveryTimeH: g?.recovery_time_h ?? null,
     garminAgeH,
     lastHardHoursAgo,
+    loadBalance: g?.load_json ? parseJson<LoadFocus[] | null>(g.load_json, null) : null,
   };
 }
 
