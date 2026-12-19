@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { pickCards, type Candidate } from './pick.ts';
+
+const c = (id: number, category: Candidate['category'], intensity: Candidate['intensity'], lastDoneMs: number | null = null): Candidate =>
+  ({ id, category, intensity, lastDoneMs });
+
+const pool: Candidate[] = [
+  c(1, 'kettlebell', 'hard'),
+  c(2, 'hyrox', 'hard'),
+  c(3, 'cardio', 'easy', 1000),
+  c(4, 'mobility', 'easy'),
+  c(5, 'strength', 'moderate'),
+  c(6, 'bodyweight', 'moderate'),
+];
+const rng = () => 0.5;
+
+test('returns up to 4 cards from different categories where possible', () => {
+  const { cards } = pickCards(pool, 'hard', { rng });
+  assert.equal(cards.length, 4);
+  assert.equal(new Set(cards.map((x) => x.category)).size, 4);
+});
+
+test('always includes at least one easy option (cardio easy or mobility)', () => {
+  const onlyHard: Candidate[] = [c(1, 'kettlebell', 'hard'), c(2, 'hyrox', 'hard'), c(3, 'strength', 'hard'), c(4, 'bodyweight', 'hard'), c(9, 'mobility', 'easy')];
+  const { cards } = pickCards(onlyHard, 'hard', { rng });
+  assert.ok(cards.some((x) => x.id === 9));
+});
+
+test('prefers the workout not done for the longest time, never-done first', () => {
+  const { cards } = pickCards([c(1, 'kettlebell', 'hard', 5000), c(2, 'kettlebell', 'hard', null), c(3, 'kettlebell', 'hard', 9000)], 'hard', { rng, count: 1 });
+  assert.equal(cards[0].id, 2);
+});
+
+test('does not repeat the workout of the last session', () => {
+  const { cards } = pickCards(pool, 'hard', { rng, excludeId: 1 });
+  assert.ok(!cards.some((x) => x.id === 1));
+});
+
+test('exactly one highlighted card, and it is never too hard', () => {
+  const { cards, highlightId } = pickCards(pool, 'moderate', { rng });
+  assert.equal(cards.filter((x) => x.highlighted).length, 1);
+  const hl = cards.find((x) => x.highlighted)!;
+  assert.notEqual(hl.intensity, 'hard');
+  assert.equal(hl.id, highlightId);
+});
+
+test('cards above the day limit are shown as too hard, not highlighted', () => {
+  const { cards } = pickCards(pool, 'easy', { rng });
+  for (const card of cards) {
+    if (card.intensity !== 'easy') {
+      assert.equal(card.tooHard, true);
+      assert.equal(card.highlighted, false);
+    }
+  }
+});
+
+test('pause: nothing highlighted', () => {
+  const { highlightId } = pickCards(pool, 'pause', { rng });
+  assert.equal(highlightId, null);
+});

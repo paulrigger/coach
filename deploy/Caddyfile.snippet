@@ -1,0 +1,18 @@
+# Vorlage für /etc/caddy/Caddyfile. NICHT automatisch eingefügt: vorher Backup der Caddy-Konfiguration
+# und Freigabe von Paul (Proxy-Regeln nur nach Rückfrage).
+#   sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%F)
+#   cat deploy/Caddyfile.snippet | sudo tee -a /etc/caddy/Caddyfile >/dev/null
+#   sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+coach.paulrigger.ddnsfree.com {
+	reverse_proxy 127.0.0.1:8094
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+}

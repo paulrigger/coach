@@ -1,0 +1,17 @@
+services:
+  coach:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: coach
+    env_file: ../.env
+    environment:
+      PORT: 8094
+      DATA_DIR: /app/data
+    volumes:
+      # Datenbank auf der System-SSD (nicht auf der SD-Karte, nicht auf der Portable SSD)
+      - /home/pi/dev/coach/data:/app/data
+    ports:
+      # nur lokal: Caddy terminiert TLS und proxyt hierhin
+      - "127.0.0.1:8094:8094"
+    restart: unless-stopped

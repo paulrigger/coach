@@ -1,0 +1,104 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import fastifyStatic from '@fastify/static';
+import { existsSync } from 'node:fs';
+import type { Db } from './db.ts';
+import { registerAuth, type AuthConfig } from './auth.ts';
+import { lastEntries, listSessions, loadBootstrap, suggestions, syncSessions } from './service.ts';
+import type { DayLocation, SessionPayload } from '../shared/types.ts';
+
+const LOCATIONS: DayLocation[] = ['studio', 'home', 'away'];
+
+export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: string; logger?: boolean }): FastifyInstance {
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 5 * 1024 * 1024 });
+  registerAuth(app, opts.auth);
+
+  app.get('/api/health', async () => ({ ok: true }));
+
+  app.get('/api/bootstrap', async () => loadBootstrap(db));
+
+  app.put<{ Params: { id: string }; Body: Partial<{ name: string; active: boolean; location: string; weights_kg: number[] }> }>(
+    '/api/equipment/:id',
+    async (req, reply) => {
+      const id = Number(req.params.id);
+      const b = req.body ?? {};
+      const cur = db.prepare('SELECT * FROM equipment WHERE id = ?').get(id) as any;
+      if (!cur) return reply.code(404).send({ error: 'not found' });
+      if (b.weights_kg !== undefined && (!Array.isArray(b.weights_kg) || b.weights_kg.some((n) => typeof n !== 'number' || n <= 0))) {
+        return reply.code(400).send({ error: 'weights_kg must be positive numbers' });
+      }
+      db.prepare('UPDATE equipment SET name = ?, active = ?, location = ?, weights_kg = ? WHERE id = ?').run(
+        (b.name ?? cur.name).trim(), b.active === undefined ? cur.active : b.active ? 1 : 0,
+        b.location ?? cur.location, JSON.stringify(b.weights_kg ?? JSON.parse(cur.weights_kg)), id,
+      );
+      return { ok: true };
+    },
+  );
+
+  app.post<{ Body: { name: string; category?: string; location: string; weights_kg?: number[] } }>('/api/equipment', async (req, reply) => {
+    const b = req.body;
+    if (!b?.name?.trim()) return reply.code(400).send({ error: 'name required' });
+    if (!['gym', 'home', 'away'].includes(b.location)) return reply.code(400).send({ error: 'bad location' });
+    const r = db.prepare('INSERT INTO equipment (name, category, location, weights_kg, active) VALUES (?, ?, ?, ?, 1)').run(
+      b.name.trim(), b.category ?? 'custom', b.location, JSON.stringify(b.weights_kg ?? []),
+    );
+    return { id: Number(r.lastInsertRowid) };
+  });
+
+  app.put<{ Params: { id: string }; Body: Partial<{ name: string; cues: string[]; common_mistakes: string[]; video_url: string | null; video_checked_at: string | null }> }>(
+    '/api/exercises/:id',
+    async (req, reply) => {
+      const id = Number(req.params.id);
+      const b = req.body ?? {};
+      const cur = db.prepare('SELECT * FROM exercises WHERE id = ?').get(id) as any;
+      if (!cur) return reply.code(404).send({ error: 'not found' });
+      const cues = b.cues ?? JSON.parse(cur.cues);
+      const mistakes = b.common_mistakes ?? JSON.parse(cur.common_mistakes);
+      if (cues.length > 5 || mistakes.length > 2) return reply.code(400).send({ error: 'max 5 cues, 2 mistakes' });
+      if (b.video_url && !/^https:\/\/(www\.)?youtube\.com\//.test(b.video_url)) return reply.code(400).send({ error: 'video_url must be a YouTube link' });
+      db.prepare('UPDATE exercises SET name = ?, cues = ?, common_mistakes = ?, video_url = ?, video_checked_at = ? WHERE id = ?').run(
+        b.name ?? cur.name, JSON.stringify(cues), JSON.stringify(mistakes),
+        b.video_url === undefined ? cur.video_url : b.video_url, b.video_checked_at === undefined ? cur.video_checked_at : b.video_checked_at, id,
+      );
+      return { ok: true };
+    },
+  );
+
+  // Workouts: nur Status ändern (aktivieren, pausieren). Kein Lösch-Endpunkt.
+  app.put<{ Params: { id: string }; Body: { status?: string } }>('/api/workouts/:id', async (req, reply) => {
+    const status = req.body?.status;
+    if (!['draft', 'active', 'paused'].includes(String(status))) return reply.code(400).send({ error: 'bad status' });
+    const r = db.prepare('UPDATE workouts SET status = ? WHERE id = ?').run(String(status), Number(req.params.id));
+    if (r.changes === 0) return reply.code(404).send({ error: 'not found' });
+    return { ok: true };
+  });
+
+  app.get<{ Querystring: { location?: string; reroll?: string } }>('/api/suggestions', async (req, reply) => {
+    const location = (req.query.location ?? 'home') as DayLocation;
+    if (!LOCATIONS.includes(location)) return reply.code(400).send({ error: 'bad location' });
+    return suggestions(db, { location, reroll: req.query.reroll === '1' });
+  });
+
+  app.get('/api/sessions', async () => listSessions(db));
+
+  app.get<{ Params: { id: string } }>('/api/workouts/:id/last', async (req) => lastEntries(db, Number(req.params.id)));
+
+  app.post<{ Body: { sessions?: SessionPayload[] } }>('/api/sessions/sync', async (req, reply) => {
+    const list = req.body?.sessions;
+    if (!Array.isArray(list)) return reply.code(400).send({ error: 'sessions[] required' });
+    for (const s of list) {
+      if (!s.uuid || typeof s.workout_id !== 'number' || !s.workout_snapshot || !s.started_at || !Array.isArray(s.entries)) {
+        return reply.code(400).send({ error: 'invalid session payload' });
+      }
+    }
+    return syncSessions(db, list);
+  });
+
+  if (opts.webDir && existsSync(opts.webDir)) {
+    app.register(fastifyStatic, { root: opts.webDir, prefix: '/', wildcard: false });
+    app.setNotFoundHandler(async (req, reply) => {
+      if (req.url.startsWith('/api/')) return reply.code(404).send({ error: 'not found' });
+      return reply.type('text/html').sendFile('index.html');
+    });
+  }
+  return app;
+}

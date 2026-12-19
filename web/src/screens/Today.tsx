@@ -1,0 +1,115 @@
+import { useEffect, useState } from 'react';
+import type { Bootstrap, DayLocation, Workout } from '../../../src/shared/types.ts';
+import { api, type Suggestion } from '../lib/api.ts';
+import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL } from '../lib/util.ts';
+import type { SessionRecord } from '../lib/sessions.ts';
+
+const LOCS: { key: DayLocation; label: string }[] = [
+  { key: 'studio', label: 'STUDIO' },
+  { key: 'home', label: 'ZUHAUSE' },
+  { key: 'away', label: 'UNTERWEGS' },
+];
+
+interface Props {
+  boot: Bootstrap & { cached: boolean };
+  location: DayLocation;
+  setLocation: (l: DayLocation) => void;
+  open: (w: Workout) => void;
+  resume: SessionRecord | null;
+  onResume: () => void;
+  refreshKey: number;
+}
+
+export function Today({ boot, location, setLocation, open, resume, onResume, refreshKey }: Props) {
+  const [s, setS] = useState<Suggestion | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = async (reroll = false) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      setS(await api.suggestions(location, reroll));
+    } catch (e) {
+      setErr(e instanceof Error && e.message !== 'offline' ? e.message : 'Keine Verbindung und kein Vorschlag auf dem Gerät');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => { void load(false); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [location, refreshKey]);
+
+  const highlight = s?.cards.find((c) => c.highlighted);
+  const others = s?.cards.filter((c) => !c.highlighted) ?? [];
+  const cardWorkout = (c: { workout: Workout | null }) => c.workout;
+  const equipmentName = (id: number) => boot.equipment.find((e) => e.id === id)?.name ?? '';
+
+  return (
+    <div className="screen today">
+      <div className="status-bar">
+        <span className="mono small">{ageText(s?.garmin.ageH ?? null)}</span>
+        <span className="mono small dim">{boot.cached || s?.cached ? 'OFFLINE · STAND VOM GERÄT' : ''}</span>
+      </div>
+
+      <div className="loc-switch" role="tablist" aria-label="Tageslage">
+        {LOCS.map((l) => (
+          <button key={l.key} role="tab" aria-selected={location === l.key} className={`mono ${location === l.key ? 'on' : ''}`}
+            onClick={() => setLocation(l.key)}>{l.label}</button>
+        ))}
+      </div>
+
+      {resume && (
+        <button className="resume" onClick={onResume}>
+          <span className="mono label">TRAINING LÄUFT</span>
+          <span className="display">{resume.workout_snapshot.name} fortsetzen →</span>
+        </button>
+      )}
+
+      {err && <p className="pad mono small warn">{err}</p>}
+
+      {s && s.cards.length === 0 && (
+        <p className="pad">Heute passt nichts. Prüfe die Geräte unter Einstellungen, oder lege einen Entwurf unter Workouts „Neu“ aktiv.</p>
+      )}
+
+      {s && s.level === 'pause' && (
+        <p className="pad mono small">{s.reason}. Heute keine harte Einheit.</p>
+      )}
+
+      {highlight && cardWorkout(highlight) && (
+        <button className="hero" onClick={() => open(highlight.workout!)}>
+          <span className="mono label hero-label">01 / EMPFEHLUNG</span>
+          <span className="display hero-title">{highlight.workout!.name}</span>
+          <span className="hero-reason">{s!.reason}.</span>
+          <span className="hero-foot mono">
+            <span>{INTENSITY_BARS[highlight.workout!.intensity]} {INTENSITY_LABEL[highlight.workout!.intensity]}</span>
+            <span>{CAT_LABEL[highlight.workout!.category]} · {highlight.workout!.est_minutes} MIN</span>
+            <span className="go">STARTEN →</span>
+          </span>
+        </button>
+      )}
+
+      <div className="alts">
+        {others.map((c, i) => {
+          const w = cardWorkout(c);
+          if (!w) return null;
+          return (
+            <button key={c.id} className="alt" onClick={() => open(w)}>
+              <span className="mono dim">{String(i + 2).padStart(2, '0')}</span>
+              <span className="alt-main">
+                <span className="display alt-title">{w.name}</span>
+                <span className="mono small dim">
+                  {CAT_LABEL[w.category]} · {FORMAT_LABEL[w.format]} · {w.est_minutes} MIN · {INTENSITY_BARS[w.intensity]} {INTENSITY_LABEL[w.intensity]}
+                </span>
+                <span className="mono small dim">{w.equipment_ids.map(equipmentName).filter(Boolean).join(' · ') || 'EIGENGEWICHT'}</span>
+              </span>
+              {c.tooHard && <span className="tag mono">HEUTE EHER ZU HART</span>}
+              <span className="mono arrow">→</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <button className="link mono reroll" onClick={() => load(true)} disabled={busy}>↻ ANDERE VORSCHLÄGE</button>
+    </div>
+  );
+}

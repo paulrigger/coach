@@ -1,0 +1,180 @@
+import { DatabaseSync } from 'node:sqlite';
+import { SEED_EQUIPMENT, SEED_EXERCISES, SEED_WORKOUTS } from '../shared/seed.ts';
+
+export type Db = DatabaseSync;
+
+export function openDb(path: string): Db {
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
+  migrate(db);
+  seedIfEmpty(db);
+  return db;
+}
+
+function migrate(db: Db) {
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS equipment (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    category TEXT NOT NULL,
+    location TEXT NOT NULL,
+    weights_kg TEXT NOT NULL DEFAULT '[]',
+    active INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE TABLE IF NOT EXISTS exercises (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    location TEXT NOT NULL,
+    is_unilateral INTEGER NOT NULL DEFAULT 0,
+    cues TEXT NOT NULL DEFAULT '[]',
+    common_mistakes TEXT NOT NULL DEFAULT '[]',
+    video_url TEXT,
+    video_checked_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS exercise_equipment (
+    exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+    PRIMARY KEY (exercise_id, equipment_id)
+  );
+  CREATE TABLE IF NOT EXISTS workouts (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    format TEXT NOT NULL,
+    location TEXT NOT NULL,
+    intensity TEXT NOT NULL,
+    est_minutes INTEGER NOT NULL,
+    rounds INTEGER,
+    rest_between_rounds_s INTEGER,
+    status TEXT NOT NULL DEFAULT 'draft',
+    source TEXT NOT NULL DEFAULT 'seed',
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS workout_items (
+    id INTEGER PRIMARY KEY,
+    workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    block TEXT NOT NULL DEFAULT 'A',
+    exercise_id INTEGER REFERENCES exercises(id),
+    label TEXT,
+    sets INTEGER,
+    reps INTEGER,
+    duration_s INTEGER,
+    distance_m INTEGER,
+    target_weight_kg REAL,
+    target_zone TEXT,
+    rest_s INTEGER,
+    note TEXT
+  );
+  CREATE TABLE IF NOT EXISTS daily_suggestions (
+    id INTEGER PRIMARY KEY,
+    date TEXT NOT NULL,
+    location TEXT NOT NULL,
+    workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+    rank INTEGER NOT NULL,
+    is_highlighted INTEGER NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL,
+    inputs_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS daily_suggestions_day ON daily_suggestions(date, location);
+  CREATE TABLE IF NOT EXISTS plans (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    valid_from TEXT,
+    valid_to TEXT,
+    status TEXT NOT NULL DEFAULT 'draft'
+  );
+  CREATE TABLE IF NOT EXISTS plan_workouts (
+    plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+    PRIMARY KEY (plan_id, workout_id)
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    id INTEGER PRIMARY KEY,
+    uuid TEXT NOT NULL UNIQUE,
+    workout_id INTEGER NOT NULL REFERENCES workouts(id),
+    workout_snapshot TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    rpe INTEGER,
+    rating TEXT,
+    note TEXT,
+    garmin_activity_id TEXT
+  );
+  CREATE TABLE IF NOT EXISTS session_entries (
+    id INTEGER PRIMARY KEY,
+    uuid TEXT NOT NULL UNIQUE,
+    session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    item_position INTEGER,
+    round_or_set INTEGER,
+    kind TEXT NOT NULL,
+    reps INTEGER,
+    weight_kg REAL,
+    duration_s REAL,
+    completed_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS garmin_daily (
+    date TEXT PRIMARY KEY,
+    readiness INTEGER,
+    sleep_score INTEGER,
+    hrv_weekly_avg REAL,
+    recovery_time_h REAL,
+    acute_load REAL,
+    raw_json TEXT,
+    fetched_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS garmin_activities (
+    id TEXT PRIMARY KEY,
+    type TEXT,
+    name TEXT,
+    start TEXT,
+    duration_s REAL,
+    avg_hr REAL,
+    max_hr REAL,
+    raw_json TEXT
+  );
+  `);
+}
+
+function seedIfEmpty(db: Db) {
+  const n = (db.prepare('SELECT COUNT(*) AS n FROM equipment').get() as { n: number }).n;
+  if (n > 0) return;
+  const now = new Date().toISOString();
+  db.exec('BEGIN');
+  try {
+    const insEq = db.prepare('INSERT INTO equipment (name, category, location, weights_kg, active) VALUES (?, ?, ?, ?, ?)');
+    for (const e of SEED_EQUIPMENT) insEq.run(e.name, e.category, e.location, JSON.stringify(e.weights_kg), e.active ? 1 : 0);
+    const eqId = new Map<string, number>();
+    for (const r of db.prepare('SELECT id, name FROM equipment').all() as { id: number; name: string }[]) eqId.set(r.name, r.id);
+
+    const insEx = db.prepare('INSERT INTO exercises (name, location, is_unilateral, cues, common_mistakes) VALUES (?, ?, ?, ?, ?)');
+    const insExEq = db.prepare('INSERT INTO exercise_equipment (exercise_id, equipment_id) VALUES (?, ?)');
+    const exId = new Map<string, number>();
+    for (const x of SEED_EXERCISES) {
+      const r = insEx.run(x.name, x.location, x.unilateral ? 1 : 0, JSON.stringify(x.cues), JSON.stringify(x.mistakes));
+      const id = Number(r.lastInsertRowid);
+      exId.set(x.name, id);
+      for (const eq of x.equip) insExEq.run(id, eqId.get(eq)!);
+    }
+
+    const insW = db.prepare(`INSERT INTO workouts (name, category, format, location, intensity, est_minutes, rounds, rest_between_rounds_s, status, source, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?)`);
+    const insI = db.prepare(`INSERT INTO workout_items (workout_id, position, block, exercise_id, label, sets, reps, duration_s, distance_m, target_weight_kg, target_zone, rest_s, note)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`);
+    for (const w of SEED_WORKOUTS) {
+      const r = insW.run(w.name, w.category, w.format, w.location, w.intensity, w.est, w.rounds ?? null, w.rest ?? null, w.status, now);
+      const wid = Number(r.lastInsertRowid);
+      w.items.forEach((it, i) => {
+        const ex = it.ex ? exId.get(it.ex) : undefined;
+        if (it.ex && ex === undefined) throw new Error(`seed: unknown exercise ${it.ex}`);
+        insI.run(wid, i + 1, 'A', ex ?? null, it.label ?? null, it.sets ?? null, it.reps ?? null, it.duration_s ?? null,
+          it.distance_m ?? null, it.zone ?? null, it.rest_s ?? null, it.note ?? null);
+      });
+    }
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}

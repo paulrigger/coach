@@ -1,0 +1,68 @@
+// Auswahl der 3–4 Karten für den Heute-Screen. Rein, deterministisch bei gegebenem rng.
+import { allowed, type Level } from './rules.ts';
+import type { Category, Intensity } from './types.ts';
+
+export interface Candidate {
+  id: number;
+  category: Category;
+  intensity: Intensity;
+  /** Letzte Durchführung in ms, null = nie. */
+  lastDoneMs: number | null;
+}
+
+export interface Card extends Candidate {
+  highlighted: boolean;
+  tooHard: boolean;
+}
+
+/** Ist das ein lockerer Gegenpol (Cardio locker oder Mobility)? */
+export const isEasyOption = (c: Candidate) =>
+  c.intensity === 'easy' && (c.category === 'cardio' || c.category === 'mobility');
+
+export function pickCards(
+  candidates: Candidate[],
+  maxLevel: Level,
+  opts: { excludeId?: number | null; rng?: () => number; count?: number } = {},
+): { cards: Card[]; highlightId: number | null } {
+  const count = opts.count ?? 4;
+  const rng = opts.rng ?? Math.random;
+  const pool = candidates.filter((c) => c.id !== opts.excludeId);
+
+  // Länger nicht dran = zuerst; nie gemacht = ganz vorne. Gleichstand würfeln.
+  const ranked = pool
+    .map((c) => ({ c, k: c.lastDoneMs ?? -Infinity, r: rng() }))
+    .sort((a, b) => (a.k === b.k ? a.r - b.r : a.k - b.k))
+    .map((x) => x.c);
+
+  // Eine Karte je Kategorie, danach auffüllen.
+  const picked: Candidate[] = [];
+  const seenCat = new Set<Category>();
+  for (const c of ranked) {
+    if (picked.length >= count) break;
+    if (!seenCat.has(c.category)) {
+      picked.push(c);
+      seenCat.add(c.category);
+    }
+  }
+  for (const c of ranked) {
+    if (picked.length >= count) break;
+    if (!picked.includes(c)) picked.push(c);
+  }
+
+  // Mindestens eine lockere Option.
+  if (!picked.some(isEasyOption)) {
+    const easy = ranked.find((c) => isEasyOption(c) && !picked.includes(c));
+    if (easy && picked.length > 0) picked[picked.length - 1] = easy;
+  }
+
+  // Empfehlung: erste passende Karte. Bei Pause keine Hervorhebung einer harten Einheit.
+  const fit = picked.find((c) => maxLevel !== 'pause' && allowed(c.intensity, maxLevel));
+  const highlightId = fit ? fit.id : null;
+
+  const cards: Card[] = picked.map((c) => ({
+    ...c,
+    highlighted: c.id === highlightId,
+    tooHard: !allowed(c.intensity, maxLevel),
+  }));
+  return { cards, highlightId };
+}
