@@ -9,6 +9,9 @@ import { buildApp } from './app.ts';
 import { sign } from './auth.ts';
 import type { SessionPayload, Workout } from '../shared/types.ts';
 
+// Tests laufen ohne Heimnetz: kein Garmin-Abruf.
+process.env.GARMIN = '0';
+
 let db: Db;
 let app: FastifyInstance;
 let dir: string;

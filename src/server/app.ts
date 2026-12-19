@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import type { Db } from './db.ts';
 import { registerAuth, type AuthConfig } from './auth.ts';
 import { lastEntries, listSessions, loadBootstrap, suggestions, syncSessions } from './service.ts';
+import { refreshGarmin } from './garmin.ts';
 import type { DayLocation, SessionPayload } from '../shared/types.ts';
 
 const LOCATIONS: DayLocation[] = ['studio', 'home', 'away'];
@@ -75,6 +76,8 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   app.get<{ Querystring: { location?: string; reroll?: string } }>('/api/suggestions', async (req, reply) => {
     const location = (req.query.location ?? 'home') as DayLocation;
     if (!LOCATIONS.includes(location)) return reply.code(400).send({ error: 'bad location' });
+    // Frische Garmin-Werte vor der Empfehlung, höchstens 8 s warten (sonst mit dem Cache rechnen).
+    await Promise.race([refreshGarmin(db).catch(() => null), new Promise((r) => setTimeout(r, 8000))]);
     return suggestions(db, { location, reroll: req.query.reroll === '1' });
   });
 

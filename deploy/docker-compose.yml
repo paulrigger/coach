@@ -8,10 +8,20 @@ services:
     environment:
       PORT: 8094
       DATA_DIR: /app/data
+      # Garmin-MCP (bestehender Container, nur im Docker-Netz erreichbar; 127.0.0.1 am Host reicht nicht)
+      GARMIN_MCP_URL: http://garmin-mcp:8000/mcp
     volumes:
       # Datenbank auf der System-SSD (nicht auf der SD-Karte, nicht auf der Portable SSD)
       - /home/pi/dev/coach/data:/app/data
     ports:
       # nur lokal: Caddy terminiert TLS und proxyt hierhin
       - "127.0.0.1:8094:8094"
+    networks:
+      - default
+      - garmin
     restart: unless-stopped
+
+networks:
+  garmin:
+    name: garmin_mcp_default
+    external: true
