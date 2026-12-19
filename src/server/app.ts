@@ -45,7 +45,7 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
     return { id: Number(r.lastInsertRowid) };
   });
 
-  app.put<{ Params: { id: string }; Body: Partial<{ name: string; cues: string[]; common_mistakes: string[]; video_url: string | null; video_checked_at: string | null }> }>(
+  app.put<{ Params: { id: string }; Body: Partial<{ name: string; summary: string | null; cues: string[]; common_mistakes: string[]; video_url: string | null; video_checked_at: string | null }> }>(
     '/api/exercises/:id',
     async (req, reply) => {
       const id = Number(req.params.id);
@@ -55,9 +55,10 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
       const cues = b.cues ?? JSON.parse(cur.cues);
       const mistakes = b.common_mistakes ?? JSON.parse(cur.common_mistakes);
       if (cues.length > 5 || mistakes.length > 2) return reply.code(400).send({ error: 'max 5 cues, 2 mistakes' });
+      if (b.summary && b.summary.length > 160) return reply.code(400).send({ error: 'summary max 160 chars' });
       if (b.video_url && !/^https:\/\/(www\.)?youtube\.com\//.test(b.video_url)) return reply.code(400).send({ error: 'video_url must be a YouTube link' });
-      db.prepare('UPDATE exercises SET name = ?, cues = ?, common_mistakes = ?, video_url = ?, video_checked_at = ? WHERE id = ?').run(
-        b.name ?? cur.name, JSON.stringify(cues), JSON.stringify(mistakes),
+      db.prepare('UPDATE exercises SET name = ?, summary = ?, cues = ?, common_mistakes = ?, video_url = ?, video_checked_at = ? WHERE id = ?').run(
+        b.name ?? cur.name, b.summary === undefined ? cur.summary : (b.summary?.trim() || null), JSON.stringify(cues), JSON.stringify(mistakes),
         b.video_url === undefined ? cur.video_url : b.video_url, b.video_checked_at === undefined ? cur.video_checked_at : b.video_checked_at, id,
       );
       return { ok: true };

@@ -1,21 +1,26 @@
 import { useState } from 'react';
 import { api } from '../lib/api.ts';
-import type { Exercise } from '../../../src/shared/types.ts';
+import { searchTerm } from '../../../src/shared/format.ts';
+import type { Equipment, Exercise } from '../../../src/shared/types.ts';
 
-type Ex = Exercise | { name: string; cues: string[]; common_mistakes: string[]; video_url: string | null };
+type Ex = Exercise | { name: string; summary?: string | null; cues: string[]; common_mistakes: string[]; video_url: string | null };
 
-interface Props { ex: Ex; onClose: () => void; onSaved: () => void }
+interface Props { ex: Ex; equipment: Equipment[]; onClose: () => void; onSaved: () => void }
 
 /** Übungshilfe. Der Timer läuft im Hintergrund weiter (Sheet ist nur ein Overlay). */
-export function CueSheet({ ex, onClose, onSaved }: Props) {
+export function CueSheet({ ex, equipment, onClose, onSaved }: Props) {
   const isEx = 'id' in ex;
   const [editing, setEditing] = useState(false);
+  const [summary, setSummary] = useState(ex.summary ?? '');
   const [cues, setCues] = useState(ex.cues.join('\n'));
   const [mistakes, setMistakes] = useState(ex.common_mistakes.join('\n'));
   const [video, setVideo] = useState(ex.video_url ?? '');
   const [err, setErr] = useState<string | null>(null);
 
-  const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.name} technique`)}`;
+  const equipmentNames = 'equipment_ids' in ex
+    ? ex.equipment_ids.map((id) => equipment.find((e) => e.id === id)?.name).filter((n): n is string => !!n)
+    : [];
+  const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(searchTerm(ex.name, equipmentNames))}`;
 
   const save = async () => {
     if (!isEx) return;
@@ -24,6 +29,7 @@ export function CueSheet({ ex, onClose, onSaved }: Props) {
       await api.saveExercise(ex.id, {
         cues: cues.split('\n').map((s) => s.trim()).filter(Boolean),
         common_mistakes: mistakes.split('\n').map((s) => s.trim()).filter(Boolean),
+        summary: summary.trim() || null,
         video_url: video.trim() || null,
         video_checked_at: video.trim() ? new Date().toISOString().slice(0, 10) : null,
       });
@@ -44,6 +50,8 @@ export function CueSheet({ ex, onClose, onSaved }: Props) {
         <h2 className="display sheet-title">{ex.name}</h2>
         {editing ? (
           <div className="edit">
+            <label className="mono label">KURZ · 3 SEKUNDEN (MAX. 160 ZEICHEN)</label>
+            <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} maxLength={160} />
             <label className="mono label">STICHWORTE (MAX. 5, EINE ZEILE JE PUNKT)</label>
             <textarea value={cues} onChange={(e) => setCues(e.target.value)} rows={5} />
             <label className="mono label">TYPISCHE FEHLER (MAX. 2)</label>
@@ -56,6 +64,12 @@ export function CueSheet({ ex, onClose, onSaved }: Props) {
           </div>
         ) : (
           <>
+            {ex.summary && (
+              <>
+                <div className="mono label">KURZ · 3 SEKUNDEN</div>
+                <p className="sheet-summary">{ex.summary}</p>
+              </>
+            )}
             <div className="mono label">AUSFÜHRUNG</div>
             <ul className="cue-list">
               {ex.cues.length === 0 && <li className="dim">Keine Stichworte hinterlegt</li>}
@@ -70,7 +84,7 @@ export function CueSheet({ ex, onClose, onSaved }: Props) {
               </>
             )}
             <a className="btn btn-paper" href={ex.video_url ?? searchUrl} target="_blank" rel="noopener noreferrer">
-              {ex.video_url ? 'VIDEO →' : 'YOUTUBE-SUCHE →'}
+              {ex.video_url ? 'VIDEO →' : `YOUTUBE: ${equipmentNames.length ? [ex.name, ...equipmentNames].join(' · ') : ex.name} →`}
             </a>
             {isEx && <button className="btn btn-ghost" onClick={() => setEditing(true)}>BEARBEITEN</button>}
             <p className="mono small dim center">TIMER LÄUFT WEITER · STICHWORTE OFFLINE</p>

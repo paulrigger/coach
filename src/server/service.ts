@@ -17,7 +17,7 @@ export function loadBootstrap(db: Db): Bootstrap {
   const exercises: Exercise[] = (db.prepare('SELECT * FROM exercises ORDER BY id').all() as any[]).map((r) => ({
     id: r.id, name: r.name, location: r.location, is_unilateral: r.is_unilateral === 1,
     cues: parseJson(r.cues, []), common_mistakes: parseJson(r.common_mistakes, []),
-    video_url: r.video_url, video_checked_at: r.video_checked_at, equipment_ids: exEq.get(r.id) ?? [],
+    video_url: r.video_url, video_checked_at: r.video_checked_at, summary: r.summary ?? null, equipment_ids: exEq.get(r.id) ?? [],
   }));
   const exById = new Map(exercises.map((e) => [e.id, e]));
 

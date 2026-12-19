@@ -90,3 +90,9 @@ export function targetText(s: Pick<Step, 'reps' | 'durationS' | 'distanceM'>): s
   if (s.reps) return `${s.reps}`;
   return '';
 }
+
+/** Suchbegriff für YouTube: Übung + Gerät, damit z. B. „Rows“ als Kettlebell-Row gefunden wird. */
+export function searchTerm(name: string, equipmentNames: string[]): string {
+  const extra = equipmentNames.filter((n) => n !== 'Fitnessstudio');
+  return [name, ...extra, 'technique'].join(' ');
+}

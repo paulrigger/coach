@@ -13,30 +13,55 @@ export const SEED_EQUIPMENT: Omit<Equipment, 'id'>[] = [
   { name: 'Fitnessstudio', category: 'gym', location: 'gym', weights_kg: [], active: true },
 ];
 
-type ExSeed = { name: string; location: Exercise['location']; unilateral?: boolean; cues: string[]; mistakes: string[]; equip: string[] };
+type ExSeed = { name: string; summary: string; location: Exercise['location']; unilateral?: boolean; cues: string[]; mistakes: string[]; equip: string[] };
+
+/** 3-Sekunden-Beschreibung je Übung (Startwerte). */
+export const SEED_SUMMARY: Record<string, string> = {
+  "Rows": "Kettlebell in einer Hand, Hüfte flach, Kugel zur Hüfte ziehen und kontrolliert absenken.",
+  "Cleans": "Kugel aus dem Schwung hoch in die Rack-Position führen, weich fangen, dann zurück nach unten.",
+  "Swings": "Hüfte nach hinten schieben, Kugel zwischen den Beinen, Hüftstreckung schwingt sie bis Brusthöhe.",
+  "Goblet Squats": "Kugel vor der Brust halten, tief in die Hocke, Ellbogen innen an den Knien, aufrecht zurück.",
+  "Biceps Curls": "Ellbogen fixiert am Rumpf, Kugel zur Schulter curlen und langsam wieder ablassen.",
+  "Triceps Extensions": "Kugel hinter dem Kopf, Ellbogen zeigen nach oben, Arme strecken und langsam zurück.",
+  "Pullover": "Liegend Kugel über der Brust, Arme leicht gebeugt nach hinten absenken, dann zurückziehen.",
+  "Halos (abwechselnd)": "Kugel mit einer Hand am Griff um den Kopf kreisen, Richtung wechseln, Rumpf bleibt still.",
+  "Liegestütze": "Körper gerade wie ein Brett, Brust zum Boden, Ellbogen schräg nach hinten, kraftvoll hochdrücken.",
+  "Ausfallschritte mit Kettlebell": "Kugel in einer Hand, großer Schritt nach vorn, hinteres Knie zum Boden, zurück in den Stand.",
+  "Ausfallschritte (Eigengewicht)": "Großer Schritt nach vorn, hinteres Knie fast am Boden, zurück in den Stand.",
+  "Rudern (WaterRower)": "Beine drücken, Rumpf nach hinten, Arme zum Bauch ziehen, dann in umgekehrter Reihenfolge zurück.",
+  "Ring Rows": "Unter den Ringen Körper gerade, Brust zu den Ringen ziehen, langsam zurück strecken.",
+  "Terraband Pull-Aparts": "Band auf Brusthöhe auseinanderziehen, Schulterblätter zusammen, langsam zurück lassen.",
+  "Dead Hang": "An der Stange hängen, Schultern aktiv nach unten, Körper ruhig, locker weiteratmen.",
+  "Kettlebell marschieren": "Kugel vor der Brust halten, auf der Stelle marschieren, Oberkörper bleibt aufrecht.",
+  "Unterarmstütz": "Auf den Unterarmen, Körper eine Linie, Bauch und Po angespannt halten.",
+  "Radfahren Intervall": "Intervall im vorgegebenen Puls fahren, Kadenz hoch halten, Pause locker rollen.",
+  "Gravel locker": "Locker in Zone 2 fahren, gleichmäßige Trittfrequenz, ein Gespräch ist möglich.",
+  "Hüftbeuger-Dehnung": "Ausfallposition, Becken nach vorn kippen, Hüfte sinken lassen, 40 Sekunden halten.",
+  "Cat-Cow": "Auf allen Vieren Rücken im Atemrhythmus abwechselnd runden und in die Mulde senken."
+};
 
 export const SEED_EXERCISES: ExSeed[] = [
-  { name: 'Rows', location: 'home', cues: ['Rücken gerade, Brust stolz', 'Ellbogen eng am Körper', 'Schulterblatt hinten kurz halten'], mistakes: ['Schwung aus der Hüfte', 'Schulter hochziehen'], equip: ['Kettlebells'] },
-  { name: 'Cleans', location: 'home', cues: ['Hüftimpuls statt Armzug', 'Kugel eng am Körper führen', 'Weich in Rack-Position fangen'], mistakes: ['Kugel schlägt aufs Handgelenk', 'Arm zieht zu früh'], equip: ['Kettlebells'] },
-  { name: 'Swings', location: 'home', cues: ['Explosiver Hip Hinge', 'Knie nur leicht beugen', 'Oben Bauch & Po fest'], mistakes: ['In die Kniebeuge fallen', 'Ins Hohlkreuz gehen'], equip: ['Kettlebells'] },
-  { name: 'Goblet Squats', location: 'home', cues: ['Ellbogen zwischen die Knie', 'Fersen fest am Boden', 'Oberkörper aufrecht halten'], mistakes: ['Knie fallen nach innen', 'Rundrücken unten'], equip: ['Kettlebells'] },
-  { name: 'Biceps Curls', location: 'home', cues: ['Oberarme ruhig am Rumpf', 'Kontrolliert ablassen', 'Griff fest umschließen'], mistakes: ['Zurücklehnen für Schwung'], equip: ['Kettlebells'] },
-  { name: 'Triceps Extensions', location: 'home', cues: ['Ellbogen zeigen nach oben', 'Rippen tief halten', 'Langsam absenken'], mistakes: ['Hohlkreuz beim Strecken', 'Ellbogen wandern auseinander'], equip: ['Kettlebells'] },
-  { name: 'Pullover', location: 'home', cues: ['Leichter Bauchdruck halten', 'Arme lang, minimal gebeugt', 'Aus dem Lat zurückziehen'], mistakes: ['Unterer Rücken hebt ab'], equip: ['Kettlebells'] },
-  { name: 'Halos (abwechselnd)', location: 'home', cues: ['Kugel eng um den Kopf', 'Rumpf komplett stabil', 'Richtung sauber wechseln'], mistakes: ['Kopf weicht aus', 'Zu hohes Tempo'], equip: ['Kettlebells'] },
-  { name: 'Liegestütze', location: 'both', cues: ['Körper eine gerade Linie', 'Hände unter den Schultern', 'Ellbogen ca. 45°'], mistakes: ['Hüfte hängt durch'], equip: [] },
-  { name: 'Ausfallschritte mit Kettlebell', location: 'home', cues: ['Oberkörper aufrecht', 'Vorderes Knie über dem Fuß', 'Gewicht gleichmäßig verteilen'], mistakes: ['Knie knallt auf den Boden', 'Rumpf kippt nach vorn'], equip: ['Kettlebells'] },
-  { name: 'Ausfallschritte (Eigengewicht)', location: 'both', cues: ['Schritt lang genug wählen', 'Hinteres Knie Richtung Boden', 'Mit Rumpf aufrecht bleiben'], mistakes: ['Vorderes Knie zu weit vor'], equip: [] },
-  { name: 'Rudern (WaterRower)', location: 'home', cues: ['Beine zuerst, dann Rumpf, dann Arme', 'Rücken gerade, Rumpf stabil', 'Erholung kontrolliert'], mistakes: ['Arme zuerst', 'Rundrücken am Griff'], equip: ['WaterRower'] },
-  { name: 'Ring Rows', location: 'home', cues: ['Körper gerade wie ein Brett', 'Brust Richtung Ringe', 'Ellbogen am Körper'], mistakes: ['Hüfte knickt ab', 'Zu früh Schwung'], equip: ['Turnringe'] },
-  { name: 'Terraband Pull-Aparts', location: 'home', cues: ['Arme gestreckt auf Schulterhöhe', 'Schulterblätter zusammenziehen', 'Langsam zurück'], mistakes: ['Schultern hochziehen'], equip: ['Terrabänder'] },
-  { name: 'Dead Hang', location: 'home', cues: ['Schultern aktiv nach unten', 'Griff locker, Körper ruhig', 'Weiter atmen'], mistakes: ['Schultern hochgezogen hängen'], equip: ['Klimmzugstange'] },
-  { name: 'Kettlebell marschieren', location: 'home', cues: ['KB hoch am Brustkorb', 'Aufrechter Oberkörper', 'Kurze, feste Schritte'], mistakes: ['KB pendelt'], equip: ['Kettlebells'] },
-  { name: 'Unterarmstütz', location: 'both', cues: ['Ellbogen unter den Schultern', 'Bauch und Po spannen', 'Gerade Linie von Kopf bis Ferse'], mistakes: ['Hüfte sackt ab'], equip: [] },
-  { name: 'Radfahren Intervall', location: 'home', cues: ['Kadenz 85–95', 'Zone nach Puls, nicht nach Gefühl', 'Intervall sauber zu Ende fahren'], mistakes: ['Zu schnell, zu hart'], equip: ['Kickr Core'] },
-  { name: 'Gravel locker', location: 'both', cues: ['Lockere Trittfrequenz', 'Puls in Zone 2', 'Pausen nur bei Bedarf'], mistakes: ['Zu schnell gestartet'], equip: ['Gravelbike'] },
-  { name: 'Hüftbeuger-Dehnung', location: 'both', cues: ['Becken nach vorn kippen', 'Ruhig atmen, 40 s halten', 'Seite wechseln'], mistakes: ['Hohlkreuz'], equip: [] },
-  { name: 'Cat-Cow', location: 'both', cues: ['Wirbel für Wirbel bewegen', 'Bewegung aus der Atmung', 'Nacken locker'], mistakes: ['Hohlkreuz ohne Bewegung'], equip: [] },
+  { name: 'Rows', summary: "Kettlebell in einer Hand, Hüfte flach, Kugel zur Hüfte ziehen und kontrolliert absenken.", location: 'home', cues: ['Rücken gerade, Brust stolz', 'Ellbogen eng am Körper', 'Schulterblatt hinten kurz halten'], mistakes: ['Schwung aus der Hüfte', 'Schulter hochziehen'], equip: ['Kettlebells'] },
+  { name: 'Cleans', summary: "Kugel aus dem Schwung hoch in die Rack-Position führen, weich fangen, dann zurück nach unten.", location: 'home', cues: ['Hüftimpuls statt Armzug', 'Kugel eng am Körper führen', 'Weich in Rack-Position fangen'], mistakes: ['Kugel schlägt aufs Handgelenk', 'Arm zieht zu früh'], equip: ['Kettlebells'] },
+  { name: 'Swings', summary: "Hüfte nach hinten schieben, Kugel zwischen den Beinen, Hüftstreckung schwingt sie bis Brusthöhe.", location: 'home', cues: ['Explosiver Hip Hinge', 'Knie nur leicht beugen', 'Oben Bauch & Po fest'], mistakes: ['In die Kniebeuge fallen', 'Ins Hohlkreuz gehen'], equip: ['Kettlebells'] },
+  { name: 'Goblet Squats', summary: "Kugel vor der Brust halten, tief in die Hocke, Ellbogen innen an den Knien, aufrecht zurück.", location: 'home', cues: ['Ellbogen zwischen die Knie', 'Fersen fest am Boden', 'Oberkörper aufrecht halten'], mistakes: ['Knie fallen nach innen', 'Rundrücken unten'], equip: ['Kettlebells'] },
+  { name: 'Biceps Curls', summary: "Ellbogen fixiert am Rumpf, Kugel zur Schulter curlen und langsam wieder ablassen.", location: 'home', cues: ['Oberarme ruhig am Rumpf', 'Kontrolliert ablassen', 'Griff fest umschließen'], mistakes: ['Zurücklehnen für Schwung'], equip: ['Kettlebells'] },
+  { name: 'Triceps Extensions', summary: "Kugel hinter dem Kopf, Ellbogen zeigen nach oben, Arme strecken und langsam zurück.", location: 'home', cues: ['Ellbogen zeigen nach oben', 'Rippen tief halten', 'Langsam absenken'], mistakes: ['Hohlkreuz beim Strecken', 'Ellbogen wandern auseinander'], equip: ['Kettlebells'] },
+  { name: 'Pullover', summary: "Liegend Kugel über der Brust, Arme leicht gebeugt nach hinten absenken, dann zurückziehen.", location: 'home', cues: ['Leichter Bauchdruck halten', 'Arme lang, minimal gebeugt', 'Aus dem Lat zurückziehen'], mistakes: ['Unterer Rücken hebt ab'], equip: ['Kettlebells'] },
+  { name: 'Halos (abwechselnd)', summary: "Kugel mit einer Hand am Griff um den Kopf kreisen, Richtung wechseln, Rumpf bleibt still.", location: 'home', cues: ['Kugel eng um den Kopf', 'Rumpf komplett stabil', 'Richtung sauber wechseln'], mistakes: ['Kopf weicht aus', 'Zu hohes Tempo'], equip: ['Kettlebells'] },
+  { name: 'Liegestütze', summary: "Körper gerade wie ein Brett, Brust zum Boden, Ellbogen schräg nach hinten, kraftvoll hochdrücken.", location: 'both', cues: ['Körper eine gerade Linie', 'Hände unter den Schultern', 'Ellbogen ca. 45°'], mistakes: ['Hüfte hängt durch'], equip: [] },
+  { name: 'Ausfallschritte mit Kettlebell', summary: "Kugel in einer Hand, großer Schritt nach vorn, hinteres Knie zum Boden, zurück in den Stand.", location: 'home', cues: ['Oberkörper aufrecht', 'Vorderes Knie über dem Fuß', 'Gewicht gleichmäßig verteilen'], mistakes: ['Knie knallt auf den Boden', 'Rumpf kippt nach vorn'], equip: ['Kettlebells'] },
+  { name: 'Ausfallschritte (Eigengewicht)', summary: "Großer Schritt nach vorn, hinteres Knie fast am Boden, zurück in den Stand.", location: 'both', cues: ['Schritt lang genug wählen', 'Hinteres Knie Richtung Boden', 'Mit Rumpf aufrecht bleiben'], mistakes: ['Vorderes Knie zu weit vor'], equip: [] },
+  { name: 'Rudern (WaterRower)', summary: "Beine drücken, Rumpf nach hinten, Arme zum Bauch ziehen, dann in umgekehrter Reihenfolge zurück.", location: 'home', cues: ['Beine zuerst, dann Rumpf, dann Arme', 'Rücken gerade, Rumpf stabil', 'Erholung kontrolliert'], mistakes: ['Arme zuerst', 'Rundrücken am Griff'], equip: ['WaterRower'] },
+  { name: 'Ring Rows', summary: "Unter den Ringen Körper gerade, Brust zu den Ringen ziehen, langsam zurück strecken.", location: 'home', cues: ['Körper gerade wie ein Brett', 'Brust Richtung Ringe', 'Ellbogen am Körper'], mistakes: ['Hüfte knickt ab', 'Zu früh Schwung'], equip: ['Turnringe'] },
+  { name: 'Terraband Pull-Aparts', summary: "Band auf Brusthöhe auseinanderziehen, Schulterblätter zusammen, langsam zurück lassen.", location: 'home', cues: ['Arme gestreckt auf Schulterhöhe', 'Schulterblätter zusammenziehen', 'Langsam zurück'], mistakes: ['Schultern hochziehen'], equip: ['Terrabänder'] },
+  { name: 'Dead Hang', summary: "An der Stange hängen, Schultern aktiv nach unten, Körper ruhig, locker weiteratmen.", location: 'home', cues: ['Schultern aktiv nach unten', 'Griff locker, Körper ruhig', 'Weiter atmen'], mistakes: ['Schultern hochgezogen hängen'], equip: ['Klimmzugstange'] },
+  { name: 'Kettlebell marschieren', summary: "Kugel vor der Brust halten, auf der Stelle marschieren, Oberkörper bleibt aufrecht.", location: 'home', cues: ['KB hoch am Brustkorb', 'Aufrechter Oberkörper', 'Kurze, feste Schritte'], mistakes: ['KB pendelt'], equip: ['Kettlebells'] },
+  { name: 'Unterarmstütz', summary: "Auf den Unterarmen, Körper eine Linie, Bauch und Po angespannt halten.", location: 'both', cues: ['Ellbogen unter den Schultern', 'Bauch und Po spannen', 'Gerade Linie von Kopf bis Ferse'], mistakes: ['Hüfte sackt ab'], equip: [] },
+  { name: 'Radfahren Intervall', summary: "Intervall im vorgegebenen Puls fahren, Kadenz hoch halten, Pause locker rollen.", location: 'home', cues: ['Kadenz 85–95', 'Zone nach Puls, nicht nach Gefühl', 'Intervall sauber zu Ende fahren'], mistakes: ['Zu schnell, zu hart'], equip: ['Kickr Core'] },
+  { name: 'Gravel locker', summary: "Locker in Zone 2 fahren, gleichmäßige Trittfrequenz, ein Gespräch ist möglich.", location: 'both', cues: ['Lockere Trittfrequenz', 'Puls in Zone 2', 'Pausen nur bei Bedarf'], mistakes: ['Zu schnell gestartet'], equip: ['Gravelbike'] },
+  { name: 'Hüftbeuger-Dehnung', summary: "Ausfallposition, Becken nach vorn kippen, Hüfte sinken lassen, 40 Sekunden halten.", location: 'both', cues: ['Becken nach vorn kippen', 'Ruhig atmen, 40 s halten', 'Seite wechseln'], mistakes: ['Hohlkreuz'], equip: [] },
+  { name: 'Cat-Cow', summary: "Auf allen Vieren Rücken im Atemrhythmus abwechselnd runden und in die Mulde senken.", location: 'both', cues: ['Wirbel für Wirbel bewegen', 'Bewegung aus der Atmung', 'Nacken locker'], mistakes: ['Hohlkreuz ohne Bewegung'], equip: [] },
 ];
 
 export const SEED_WORKOUT_NOTE = 'Entwurf: nur King Leonidas ist aktiv.';

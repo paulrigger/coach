@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { SEED_EQUIPMENT, SEED_EXERCISES, SEED_WORKOUTS } from '../shared/seed.ts';
+import { SEED_EQUIPMENT, SEED_EXERCISES, SEED_SUMMARY, SEED_WORKOUTS } from '../shared/seed.ts';
 
 export type Db = DatabaseSync;
 
@@ -142,6 +142,12 @@ function migrate(db: Db) {
 function migrateColumns(db: Db) {
   const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
   if (!cols('garmin_daily').includes('load_json')) db.exec('ALTER TABLE garmin_daily ADD COLUMN load_json TEXT');
+  if (!cols('exercises').includes('summary')) {
+    db.exec('ALTER TABLE exercises ADD COLUMN summary TEXT');
+    // Bestehende Übungen (Pi) bekommen die Startbeschreibung aus dem Seed, wenn noch keine da ist.
+    const upd = db.prepare('UPDATE exercises SET summary = ? WHERE name = ? AND summary IS NULL');
+    for (const [name, text] of Object.entries(SEED_SUMMARY)) upd.run(text, name);
+  }
 }
 
 function seedIfEmpty(db: Db) {
@@ -155,11 +161,11 @@ function seedIfEmpty(db: Db) {
     const eqId = new Map<string, number>();
     for (const r of db.prepare('SELECT id, name FROM equipment').all() as { id: number; name: string }[]) eqId.set(r.name, r.id);
 
-    const insEx = db.prepare('INSERT INTO exercises (name, location, is_unilateral, cues, common_mistakes) VALUES (?, ?, ?, ?, ?)');
+    const insEx = db.prepare('INSERT INTO exercises (name, location, is_unilateral, cues, common_mistakes, summary) VALUES (?, ?, ?, ?, ?, ?)');
     const insExEq = db.prepare('INSERT INTO exercise_equipment (exercise_id, equipment_id) VALUES (?, ?)');
     const exId = new Map<string, number>();
     for (const x of SEED_EXERCISES) {
-      const r = insEx.run(x.name, x.location, x.unilateral ? 1 : 0, JSON.stringify(x.cues), JSON.stringify(x.mistakes));
+      const r = insEx.run(x.name, x.location, x.unilateral ? 1 : 0, JSON.stringify(x.cues), JSON.stringify(x.mistakes), x.summary);
       const id = Number(r.lastInsertRowid);
       exId.set(x.name, id);
       for (const eq of x.equip) insExEq.run(id, eqId.get(eq)!);

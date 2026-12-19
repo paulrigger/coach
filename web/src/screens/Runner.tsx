@@ -295,7 +295,7 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
         <button className="link mono small" onClick={actions.discard}>VERWERFEN</button>
       </footer>
 
-      {cueEx && <CueSheet ex={cueEx} onClose={() => setCueEx(null)} onSaved={() => onExercisesChanged()} />}
+      {cueEx && <CueSheet ex={cueEx} equipment={boot.equipment} onClose={() => setCueEx(null)} onSaved={() => onExercisesChanged()} />}
       {kbOpen && (
         <div className="sheet-backdrop" onClick={() => setKbOpen(false)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>

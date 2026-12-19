@@ -27,6 +27,8 @@ export interface Exercise {
   common_mistakes: string[];
   video_url: string | null;
   video_checked_at: string | null;
+  /** 3-Sekunden-Beschreibung: was passiert, in einem Satz. */
+  summary: string | null;
   equipment_ids: number[];
 }
 
