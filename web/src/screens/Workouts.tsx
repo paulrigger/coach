@@ -5,6 +5,8 @@ import { newSession, saveRec } from '../lib/sessions.ts';
 import { unlockAudio } from '../lib/device.ts';
 import { CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL } from '../lib/util.ts';
 import { flatSteps, itemName } from '../../../src/shared/format.ts';
+import { CueSheet } from './CueSheet.tsx';
+import type { Exercise } from '../../../src/shared/types.ts';
 
 interface ListProps { boot: Bootstrap & { cached: boolean }; open: (w: Workout) => void; onChanged: () => void }
 
@@ -55,6 +57,13 @@ interface DetailProps { boot: Bootstrap & { cached: boolean }; w: Workout; onBac
 
 export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
   const names = new Map(boot.exercises.map((e) => [e.id, e.name]));
+  const [cueEx, setCueEx] = useState<Exercise | null>(null);
+  /** Übungshilfe aus der Plan-Liste: wie im Training, Übung über die Item-ID suchen. */
+  const openItem = (position: number) => {
+    const it = w.items.find((i) => i.position === position);
+    const ex = it?.exercise_id != null ? boot.exercises.find((e) => e.id === it.exercise_id) : undefined;
+    if (ex) setCueEx(ex);
+  };
   const kbWeights = boot.equipment.find((e) => e.name === 'Kettlebells')?.weights_kg ?? [];
   const [kb, setKb] = useState<number | null>(() => {
     const last = Number(localStorage.getItem('coach.kb'));
@@ -96,12 +105,15 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
         {steps.map((s, i) => (
           <li key={i}>
             <span className="mono dim">{String(i + 1).padStart(2, '0')}</span>
-            <span>{itemName(w.items.find((it) => it.position === s.position)!, names)}</span>
+            <button className="plan-name" onClick={() => openItem(s.position)}>
+              {itemName(w.items.find((it) => it.position === s.position)!, names)}
+            </button>
             <span className="mono small">{[s.reps ? `${s.reps}` : '', s.durationS ? `${s.durationS} s` : '', s.distanceM ? `${s.distanceM} m` : ''].filter(Boolean).join(' ')}</span>
           </li>
         ))}
       </ol>
       <button className="btn btn-paper btn-xl" onClick={start} disabled={w.items.length === 0}>TRAINING STARTEN →</button>
+      {cueEx && <CueSheet ex={cueEx} equipment={boot.equipment} onClose={() => setCueEx(null)} onSaved={() => setCueEx(null)} />}
     </div>
   );
 }
