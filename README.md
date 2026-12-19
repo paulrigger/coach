@@ -84,10 +84,20 @@ Tabellen nach Auftrag: `equipment`, `exercises`, `exercise_equipment`, `workouts
 - `session_entries.kind` (set/round/station/step/rest), damit Runden, Stationen und Pausen unterscheidbar sind.
 - `plan_workouts` als Zuordnungstabelle für `plans`.
 
-## Phase-1-Stand
+## Phase-1-Stand (Rückblick)
 
 Umgesetzt: Login, Geräte (an/aus, umbenennen, Gewichte, ergänzen), Startdaten und Entwürfe, alle vier Formate,
 Übungshilfe (lesen; bearbeiten nur mit Verbindung), Heute-Karten ohne Garmin, Offline-Speicherung und Synchronisation,
 Verlauf, Backup.
 
-Noch nicht: Garmin (Phase 2), Morgenjob, MCP und Claude-Import (Phase 3), Web-Push (Phase 4).
+## Phase-2-Stand: Garmin
+
+- Lesend über den bestehenden Garmin-MCP (`GARMIN_MCP_URL`, im Compose-Netz `garmin_mcp_default` als `garmin-mcp:8000`).
+  Nur `get_*`-Werkzeuge, keine Schreibzugriffe.
+- Cache: höchstens alle 30 min ein Abruf (Timer in `index.ts`, zusätzlich vor `/api/suggestions`). Bei Fehler Sperre 5 min.
+- Gespeichert: `garmin_daily` (Readiness, Schlaf, HRV, Erholung, Belastung) und `garmin_activities`.
+  Einheiten bekommen die passende Garmin-Aktivität (`sessions.garmin_activity_id`, Zeitfenster ±15 min).
+- `GARMIN=0` schaltet den Abruf ab. Die App läuft dann mit „Ohne Garmin-Daten“ weiter.
+- Prüfen: `docker logs coach | grep garmin` zeigt je Abruf Datum, Aktivitäten und Zuordnungen.
+
+Noch nicht: Morgenjob (der 30-min-Abruf deckt den Morgen ab), MCP und Claude-Import (Phase 3), Web-Push (Phase 4).
