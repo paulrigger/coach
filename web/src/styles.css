@@ -70,7 +70,8 @@ textarea { resize: vertical; }
 .rpe-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 
 /* App shell */
-.app { min-height: 100dvh; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; }
+/* black-translucent: Inhalt reicht bis unter die Statusleiste; oben Abstand zur Safe Area lassen. */
+.app { min-height: 100dvh; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; padding-top: env(safe-area-inset-top); }
 .topline { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; height: 48px; border-bottom: 1px solid var(--border-hairline); }
 .topline .link { font-size: 20px; min-width: 48px; justify-content: center; }
 .content { flex: 1; padding-bottom: 72px; }
