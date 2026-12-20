@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { SEED_EQUIPMENT, SEED_EXERCISES, SEED_SUMMARY, SEED_WORKOUTS } from '../shared/seed.ts';
+import { SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
 
 export type Db = DatabaseSync;
 
@@ -9,6 +9,7 @@ export function openDb(path: string): Db {
   migrate(db);
   migrateColumns(db);
   seedIfEmpty(db);
+  seedOnce(db, 'rowing-v1', SEED_ROWING);
   return db;
 }
 
@@ -171,23 +172,45 @@ function seedIfEmpty(db: Db) {
       for (const eq of x.equip) insExEq.run(id, eqId.get(eq)!);
     }
 
-    const insW = db.prepare(`INSERT INTO workouts (name, category, format, location, intensity, est_minutes, rounds, rest_between_rounds_s, status, source, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?)`);
-    const insI = db.prepare(`INSERT INTO workout_items (workout_id, position, block, exercise_id, label, sets, reps, duration_s, distance_m, target_weight_kg, target_zone, rest_s, note)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`);
-    for (const w of SEED_WORKOUTS) {
-      const r = insW.run(w.name, w.category, w.format, w.location, w.intensity, w.est, w.rounds ?? null, w.rest ?? null, w.status, now);
-      const wid = Number(r.lastInsertRowid);
-      w.items.forEach((it, i) => {
-        const ex = it.ex ? exId.get(it.ex) : undefined;
-        if (it.ex && ex === undefined) throw new Error(`seed: unknown exercise ${it.ex}`);
-        insI.run(wid, i + 1, 'A', ex ?? null, it.label ?? null, it.sets ?? null, it.reps ?? null, it.duration_s ?? null,
-          it.distance_m ?? null, it.zone ?? null, it.rest_s ?? null, it.note ?? null);
-      });
-    }
+    insertWorkouts(db, SEED_WORKOUTS, exId, now);
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');
     throw e;
+  }
+}
+
+/** Trägt eine Seed-Gruppe einmal nach (Marke in seed_marks), damit bestehende Datenbanken sie bekommen. */
+function seedOnce(db: Db, key: string, list: WorkoutSeed[]) {
+  db.exec('CREATE TABLE IF NOT EXISTS seed_marks (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+  if (db.prepare('SELECT 1 FROM seed_marks WHERE key = ?').get(key)) return;
+  const now = new Date().toISOString();
+  db.exec('BEGIN');
+  try {
+    const exId = new Map<string, number>();
+    for (const r of db.prepare('SELECT id, name FROM exercises').all() as { id: number; name: string }[]) exId.set(r.name, r.id);
+    insertWorkouts(db, list, exId, now);
+    db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(key, now);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+function insertWorkouts(db: Db, list: WorkoutSeed[], exId: Map<string, number>, now: string) {
+  const insW = db.prepare(`INSERT INTO workouts (name, category, format, location, intensity, est_minutes, rounds, rest_between_rounds_s, status, source, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?)`);
+  const insI = db.prepare(`INSERT INTO workout_items (workout_id, position, block, exercise_id, label, sets, reps, duration_s, distance_m, target_weight_kg, target_zone, rest_s, note)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`);
+  for (const w of list) {
+    const r = insW.run(w.name, w.category, w.format, w.location, w.intensity, w.est, w.rounds ?? null, w.rest ?? null, w.status, now);
+    const wid = Number(r.lastInsertRowid);
+    w.items.forEach((it, i) => {
+      const ex = it.ex ? exId.get(it.ex) : undefined;
+      if (it.ex && ex === undefined) throw new Error(`seed: unknown exercise ${it.ex}`);
+      insI.run(wid, i + 1, 'A', ex ?? null, it.label ?? null, it.sets ?? null, it.reps ?? null, it.duration_s ?? null,
+        it.distance_m ?? null, it.zone ?? null, it.rest_s ?? null, it.note ?? null);
+    });
   }
 }

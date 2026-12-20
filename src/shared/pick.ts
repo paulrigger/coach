@@ -17,7 +17,7 @@ export interface Card extends Candidate {
 
 /** Ist das ein lockerer Gegenpol (Cardio locker oder Mobility)? */
 export const isEasyOption = (c: Candidate) =>
-  c.intensity === 'easy' && (c.category === 'cardio' || c.category === 'mobility');
+  c.intensity === 'easy' && (c.category === 'cardio' || c.category === 'rowing' || c.category === 'mobility');
 
 export function pickCards(
   candidates: Candidate[],
@@ -28,10 +28,12 @@ export function pickCards(
   const rng = opts.rng ?? Math.random;
   const pool = candidates.filter((c) => c.id !== opts.excludeId);
 
-  // Länger nicht dran = zuerst; nie gemacht = ganz vorne. Gleichstand würfeln.
+  // Passend zum Tageslevel zuerst (sonst z. B. ein Rudern „hart“ an einem Ruhetag vor der Auswahl).
+  // Innerhalb: länger nicht dran = zuerst; nie gemacht = ganz vorne. Gleichstand würfeln.
+  const fitRank = (c: Candidate) => (maxLevel !== 'pause' && allowed(c.intensity, maxLevel) ? 0 : 1);
   const ranked = pool
-    .map((c) => ({ c, k: c.lastDoneMs ?? -Infinity, r: rng() }))
-    .sort((a, b) => (a.k === b.k ? a.r - b.r : a.k - b.k))
+    .map((c) => ({ c, f: fitRank(c), k: c.lastDoneMs ?? -Infinity, r: rng() }))
+    .sort((a, b) => a.f - b.f || (a.k === b.k ? a.r - b.r : a.k - b.k))
     .map((x) => x.c);
 
   // Eine Karte je Kategorie, danach auffüllen.
@@ -57,7 +59,7 @@ export function pickCards(
 
   // Hoch Aerob zu gering: eine passende Ausdauer-Einheit mit hoher aerober Belastung nach vorn (Empfehlung).
   if (opts.focusHighAerobic && maxLevel !== 'pause') {
-    const want = (c: Candidate) => c.category === 'cardio' && c.intensity !== 'easy' && allowed(c.intensity, maxLevel);
+    const want = (c: Candidate) => (c.category === 'cardio' || c.category === 'rowing') && c.intensity !== 'easy' && allowed(c.intensity, maxLevel);
     let w = picked.find(want);
     if (!w) {
       const extra = ranked.find((c) => want(c) && !picked.includes(c));

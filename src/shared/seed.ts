@@ -72,7 +72,7 @@ interface ItemSeed {
   block?: string;
   sets?: number; reps?: number; duration_s?: number; distance_m?: number; rest_s?: number; zone?: string; note?: string;
 }
-interface WorkoutSeed {
+export interface WorkoutSeed {
   name: string; category: Category; format: Format; location: WorkoutLocation; intensity: Intensity;
   est: number; rounds?: number; rest?: number; status: WorkoutStatus; items: ItemSeed[];
 }
@@ -167,5 +167,42 @@ export const SEED_WORKOUTS: WorkoutSeed[] = [
   {
     name: 'Mobility Abend', category: 'mobility', format: 'guided', location: 'any', intensity: 'easy', est: 20, status: 'draft',
     items: [{ ex: 'Hüftbeuger-Dehnung', duration_s: 60, sets: 1 }, { ex: 'Cat-Cow', reps: 10, sets: 2 }, { ex: 'Dead Hang', duration_s: 30, sets: 1 }],
+  },
+];
+
+/** Isolierte Rudereinheiten (WaterRower / SmartRow), keine Kombi-Workouts. Ziele: Zeit, Strecke, Schlagzahl, Splits.
+ *  Wird per Marke einmal in bestehende Datenbanken nachgetragen (db.ts „rowing-v1“). */
+export const SEED_ROWING: WorkoutSeed[] = [
+  {
+    name: 'Rudern locker 20 min', category: 'rowing', format: 'guided', location: 'home', intensity: 'easy', est: 22, status: 'active',
+    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern locker', duration_s: 1200, zone: 'Z2', note: '18–20 Schläge/min, Atem ruhig, Rücken gerade' }],
+  },
+  {
+    name: 'Rudern Grundlage 40 min', category: 'rowing', format: 'guided', location: 'home', intensity: 'easy', est: 42, status: 'active',
+    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern gleichmäßig', duration_s: 2400, zone: 'Z2', note: '20–22 Schläge/min, Splits konstant halten' }],
+  },
+  {
+    name: 'Rudern Schwelle 4 × 4 min', category: 'rowing', format: 'guided', location: 'home', intensity: 'moderate', est: 30, status: 'active',
+    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 4 min zügig', duration_s: 240, sets: 4, rest_s: 180, zone: 'Z3', note: '22–24 Schläge/min, Splits gleichmäßig, Pause locker rudern' }],
+  },
+  {
+    name: 'Rudern Hoch Aerob 6 × 2:30', category: 'rowing', format: 'guided', location: 'home', intensity: 'moderate', est: 30, status: 'active',
+    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 2:30 hart', duration_s: 150, sets: 6, rest_s: 60, zone: 'Z4', note: '24–26 Schläge/min, Pause 1:00 locker rudern' }],
+  },
+  {
+    name: 'Rudern 4 × 500 m', category: 'rowing', format: 'guided', location: 'home', intensity: 'hard', est: 25, status: 'active',
+    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 500 m schnell', distance_m: 500, sets: 4, rest_s: 120, zone: 'Z4', note: 'Gleichmäßiger Split, letzte 100 m nicht überziehen' }],
+  },
+  {
+    name: 'Rudern Pyramide 1–4–1 min', category: 'rowing', format: 'guided', location: 'home', intensity: 'hard', est: 35, status: 'active',
+    items: [
+      { ex: 'Rudern (WaterRower)', label: 'Rudern 1 min', duration_s: 60, zone: 'Z4', rest_s: 60 },
+      { ex: 'Rudern (WaterRower)', label: 'Rudern 2 min', duration_s: 120, zone: 'Z4', rest_s: 60 },
+      { ex: 'Rudern (WaterRower)', label: 'Rudern 3 min', duration_s: 180, zone: 'Z4', rest_s: 60 },
+      { ex: 'Rudern (WaterRower)', label: 'Rudern 4 min', duration_s: 240, zone: 'Z4', rest_s: 90 },
+      { ex: 'Rudern (WaterRower)', label: 'Rudern 3 min', duration_s: 180, zone: 'Z4', rest_s: 60 },
+      { ex: 'Rudern (WaterRower)', label: 'Rudern 2 min', duration_s: 120, zone: 'Z4', rest_s: 60 },
+      { ex: 'Rudern (WaterRower)', label: 'Rudern 1 min', duration_s: 60, zone: 'Z4' },
+    ],
   },
 ];

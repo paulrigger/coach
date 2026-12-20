@@ -30,7 +30,7 @@ export function ageText(h: number | null): string {
 }
 
 export const CAT_LABEL: Record<string, string> = {
-  cardio: 'CARDIO', strength: 'KRAFT', kettlebell: 'KETTLEBELL', hyrox: 'HYROX', bodyweight: 'EIGENGEWICHT', mobility: 'MOBILITY',
+  cardio: 'CARDIO', rowing: 'RUDERN', strength: 'KRAFT', kettlebell: 'KETTLEBELL', hyrox: 'HYROX', bodyweight: 'EIGENGEWICHT', mobility: 'MOBILITY',
 };
 export const FORMAT_LABEL: Record<string, string> = { strength: 'KRAFT', flow: 'FLOW', circuit: 'ZIRKEL', guided: 'GEFÜHRT' };
 export const INTENSITY_LABEL: Record<string, string> = { easy: 'LOCKER', moderate: 'MODERAT', hard: 'HART' };

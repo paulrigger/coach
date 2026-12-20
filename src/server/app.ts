@@ -5,7 +5,7 @@ import type { Db } from './db.ts';
 import { registerAuth, type AuthConfig } from './auth.ts';
 import { lastEntries, listSessions, loadBootstrap, suggestions, syncSessions } from './service.ts';
 import { refreshGarmin } from './garmin.ts';
-import { buildPayload, mywhooshConfigured, uploadToMyWhoosh } from './mywhoosh.ts';
+import { buildPayload, isBikeWorkout, mywhooshConfigured, uploadToMyWhoosh } from './mywhoosh.ts';
 import type { DayLocation, SessionPayload } from '../shared/types.ts';
 
 const LOCATIONS: DayLocation[] = ['studio', 'home', 'away'];
@@ -87,15 +87,19 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
 
   // MyWhoosh: Vorschau (sendet nichts) und Upload (nur auf Knopfdruck).
   const findWorkout = (id: number) => loadBootstrap(db).workouts.find((w) => w.id === id) ?? null;
+  const bikeIds = () => new Set((db.prepare("SELECT id FROM equipment WHERE category IN ('bike', 'gravel', 'mtb')").all() as { id: number }[]).map((r) => r.id));
+  const NOT_BIKE = 'Kein Radtraining – nur Radeinheiten gehen an MyWhoosh';
   app.get<{ Params: { id: string } }>('/api/workouts/:id/mywhoosh', async (req, reply) => {
     const w = findWorkout(Number(req.params.id));
     if (!w) return reply.code(404).send({ error: 'not found' });
+    if (!isBikeWorkout(w, bikeIds())) return { configured: mywhooshConfigured(), translatable: false, problems: [NOT_BIKE], seconds: 0, payload: null };
     const { payload, problems, time } = buildPayload('PREVIEW', w);
     return { configured: mywhooshConfigured(), translatable: payload !== null, problems, seconds: time, payload };
   });
   app.post<{ Params: { id: string } }>('/api/workouts/:id/mywhoosh', async (req, reply) => {
     const w = findWorkout(Number(req.params.id));
     if (!w) return reply.code(404).send({ error: 'not found' });
+    if (!isBikeWorkout(w, bikeIds())) return reply.code(400).send({ error: NOT_BIKE });
     if (!mywhooshConfigured()) return reply.code(503).send({ error: 'MYWHOOSH_USERNAME und MYWHOOSH_PASSWORD fehlen in der .env' });
     try {
       return await uploadToMyWhoosh(w);

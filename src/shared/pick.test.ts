@@ -71,3 +71,22 @@ test('focus without a matching cardio session changes nothing', () => {
   const { highlightId } = pickCards(cands, 'hard', { focusHighAerobic: true, rng: () => 0.5 });
   assert.equal(highlightId, 1);
 });
+
+test('rowing is its own category and counts as easy option when locker', () => {
+  const pool2: Candidate[] = [c(1, 'kettlebell', 'hard'), c(2, 'rowing', 'easy'), c(3, 'strength', 'moderate'), c(4, 'bodyweight', 'hard')];
+  const { cards } = pickCards(pool2, 'easy', { rng });
+  assert.ok(cards.some((x) => x.id === 2), 'lockeres Rudern gehört in die Auswahl');
+});
+
+test('at easy level a hard rowing session is not picked before a fitting one', () => {
+  const pool3: Candidate[] = [c(1, 'rowing', 'hard', null), c(2, 'rowing', 'easy', 500), c(3, 'kettlebell', 'easy', 900), c(4, 'mobility', 'easy', 800)];
+  const { cards, highlightId } = pickCards(pool3, 'easy', { rng, count: 2 });
+  assert.ok(!cards.some((x) => x.id === 1), 'hartes Rudern nicht an einem Easy-Tag');
+  assert.equal(highlightId, cards[0].id);
+});
+
+test('focus on high aerobic pulls a rowing interval forward', () => {
+  const pool4: Candidate[] = [c(1, 'mobility', 'easy'), c(2, 'kettlebell', 'moderate'), c(3, 'strength', 'moderate'), c(4, 'rowing', 'moderate')];
+  const { cards } = pickCards(pool4, 'hard', { rng, focusHighAerobic: true });
+  assert.equal(cards[0].id, 4);
+});

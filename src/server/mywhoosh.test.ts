@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPayload, toSteps, ZONE_POWER } from './mywhoosh.ts';
+import { buildPayload, isBikeWorkout, toSteps, ZONE_POWER } from './mywhoosh.ts';
 import type { Workout, WorkoutItem } from '../shared/types.ts';
 
 const item = (position: number, over: Partial<WorkoutItem>): WorkoutItem => ({
@@ -46,4 +46,14 @@ test('payload is null when something cannot be translated', () => {
   const { payload, problems } = buildPayload('user-1', workout([item(1, { label: 'Frei', duration_s: 60 })]));
   assert.equal(payload, null);
   assert.deepEqual(problems, ['Frei']);
+});
+
+test('only bike workouts are sendable: rowing with zones is not a bike workout', () => {
+  const bike = new Set([5]);
+  const row: Workout = { ...workout([item(1, { target_zone: 'Z4', duration_s: 240 })]), category: 'rowing', equipment_ids: [9] };
+  const cardioRow: Workout = { ...workout([item(1, { target_zone: 'Z4', duration_s: 240 })]), equipment_ids: [9] };
+  const kickr: Workout = { ...workout([item(1, { target_zone: 'Z4', duration_s: 240 })]), equipment_ids: [5] };
+  assert.equal(isBikeWorkout(row, bike), false);
+  assert.equal(isBikeWorkout(cardioRow, bike), false);
+  assert.equal(isBikeWorkout(kickr, bike), true);
 });

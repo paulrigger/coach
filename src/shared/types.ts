@@ -1,4 +1,4 @@
-export type Category = 'cardio' | 'strength' | 'kettlebell' | 'hyrox' | 'bodyweight' | 'mobility';
+export type Category = 'cardio' | 'rowing' | 'strength' | 'kettlebell' | 'hyrox' | 'bodyweight' | 'mobility';
 export type Format = 'strength' | 'flow' | 'circuit' | 'guided';
 export type Intensity = 'easy' | 'moderate' | 'hard';
 /** Tageslage auf dem Heute-Screen. */
