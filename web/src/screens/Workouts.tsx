@@ -4,25 +4,58 @@ import { api } from '../lib/api.ts';
 import { newSession, saveRec } from '../lib/sessions.ts';
 import { unlockAudio } from '../lib/device.ts';
 import { CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL } from '../lib/util.ts';
-import { flatSteps, itemName } from '../../../src/shared/format.ts';
+import { fmtDuration, itemName, planLine } from '../../../src/shared/format.ts';
 import { CueSheet } from './CueSheet.tsx';
 import type { Exercise } from '../../../src/shared/types.ts';
 
 interface ListProps { boot: Bootstrap & { cached: boolean }; open: (w: Workout) => void; onChanged: () => void }
 
+type DurFilter = 'all' | 'short' | 'mid' | 'long';
+const DUR_FILTER: Record<DurFilter, { label: string; ok: (min: number) => boolean }> = {
+  all: { label: 'ALLE', ok: () => true },
+  short: { label: 'BIS 20 MIN', ok: (m) => m <= 20 },
+  mid: { label: '21–35 MIN', ok: (m) => m > 20 && m <= 35 },
+  long: { label: 'ÜBER 35 MIN', ok: (m) => m > 35 },
+};
+
 export function WorkoutList({ boot, open, onChanged }: ListProps) {
   const eqName = (id: number) => boot.equipment.find((e) => e.id === id)?.name ?? '';
   const missing = (w: Workout) => w.equipment_ids.filter((id) => !boot.equipment.find((e) => e.id === id)?.active).map(eqName);
+  const [cat, setCat] = useState<'all' | Workout['category']>('all');
+  const [dur, setDur] = useState<DurFilter>('all');
+  const [int, setInt] = useState<'all' | Workout['intensity']>('all');
+  const pass = (w: Workout) =>
+    (cat === 'all' || w.category === cat) && DUR_FILTER[dur].ok(w.est_minutes) && (int === 'all' || w.intensity === int);
+  const cats = [...new Set(boot.workouts.map((w) => w.category))];
   const groups: { title: string; list: Workout[] }[] = [
-    { title: 'AKTIV', list: boot.workouts.filter((w) => w.status === 'active') },
-    { title: 'NEU · ENTWÜRFE', list: boot.workouts.filter((w) => w.status === 'draft') },
-    { title: 'PAUSIERT', list: boot.workouts.filter((w) => w.status === 'paused') },
+    { title: 'AKTIV', list: boot.workouts.filter((w) => w.status === 'active' && pass(w)) },
+    { title: 'NEU · ENTWÜRFE', list: boot.workouts.filter((w) => w.status === 'draft' && pass(w)) },
+    { title: 'PAUSIERT', list: boot.workouts.filter((w) => w.status === 'paused' && pass(w)) },
   ];
   const setStatus = async (w: Workout, status: 'active' | 'paused') => {
     try { await api.setWorkoutStatus(w.id, status); onChanged(); } catch { /* offline: bleibt wie er ist */ }
   };
   return (
     <div className="screen">
+      <div className="wfilter">
+        <div className="wfilter-row mono" role="group" aria-label="Art">
+          <button className={`chip ${cat === 'all' ? 'on' : ''}`} onClick={() => setCat('all')}>ALLE ARTEN</button>
+          {cats.map((c) => (
+            <button key={c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{CAT_LABEL[c]}</button>
+          ))}
+        </div>
+        <div className="wfilter-row mono" role="group" aria-label="Dauer">
+          {(Object.keys(DUR_FILTER) as DurFilter[]).map((k) => (
+            <button key={k} className={`chip ${dur === k ? 'on' : ''}`} onClick={() => setDur(k)}>{DUR_FILTER[k].label}</button>
+          ))}
+        </div>
+        <div className="wfilter-row mono" role="group" aria-label="Intensität">
+          <button className={`chip ${int === 'all' ? 'on' : ''}`} onClick={() => setInt('all')}>ALLE</button>
+          {(['easy', 'moderate', 'hard'] as const).map((i) => (
+            <button key={i} className={`chip ${int === i ? 'on' : ''}`} onClick={() => setInt(i)}>{INTENSITY_BARS[i]} {INTENSITY_LABEL[i]}</button>
+          ))}
+        </div>
+      </div>
       {groups.map((g) => (
         <section key={g.title}>
           <div className="section-head mono label">{g.title} · {g.list.length}</div>
@@ -71,7 +104,6 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
   });
   const eqName = (id: number) => boot.equipment.find((e) => e.id === id)?.name ?? '';
   const missing = w.equipment_ids.filter((id) => !boot.equipment.find((e) => e.id === id)?.active).map(eqName);
-  const steps = flatSteps(w, names);
   const [mwMsg, setMwMsg] = useState<string | null>(null);
   const [mwBusy, setMwBusy] = useState(false);
   const sendMyWhoosh = async () => {
@@ -101,7 +133,14 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
       <div className="mono label">{CAT_LABEL[w.category]} · {FORMAT_LABEL[w.format]}</div>
       <h1 className="display huge">{w.name}</h1>
       <p className="mono small">{INTENSITY_BARS[w.intensity]} {INTENSITY_LABEL[w.intensity]} · {w.est_minutes} MIN
-        {w.rounds ? ` · ${w.rounds} RUNDEN` : ''}{w.rest_between_rounds_s ? ` · PAUSE ${w.rest_between_rounds_s} S` : ''}</p>
+      </p>
+      {(w.rounds || w.rest_between_rounds_s) && (
+        <p className="rounds mono">
+          {w.rounds ? `${w.rounds} RUNDEN` : ''}
+          {w.rounds && w.rest_between_rounds_s ? ' · ' : ''}
+          {w.rest_between_rounds_s ? `PAUSE ZWISCHEN DEN RUNDEN ${fmtDuration(w.rest_between_rounds_s).toUpperCase()}` : ''}
+        </p>
+      )}
       <p className="mono small dim">GERÄTE: {w.equipment_ids.map(eqName).filter(Boolean).join(' · ') || 'EIGENGEWICHT'}</p>
       {missing.length > 0 && <p className="mono small warn">FEHLT GERADE: {missing.join(', ')} · STARTEN IST TROTZDEM MÖGLICH</p>}
       {w.format === 'flow' && kbWeights.length > 0 && (
@@ -116,13 +155,15 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
       )}
       <ol className="plan">
         {w.items.length === 0 && <li className="dim">Noch keine Übungen eingetragen</li>}
-        {steps.map((s, i) => (
-          <li key={i}>
+        {[...w.items].sort((a, b) => a.position - b.position).map((it, i) => (
+          <li key={it.position}>
             <span className="mono dim">{String(i + 1).padStart(2, '0')}</span>
-            <button className="plan-name" onClick={() => openItem(s.position)}>
-              {itemName(w.items.find((it) => it.position === s.position)!, names)}
-            </button>
-            <span className="mono small">{[s.reps ? `${s.reps}` : '', s.durationS ? `${s.durationS} s` : '', s.distanceM ? `${s.distanceM} m` : ''].filter(Boolean).join(' ')}</span>
+            <span className="plan-text">
+              <button className="plan-name" onClick={() => openItem(it.position)}>
+                {itemName(it, names)}
+              </button>
+              <span className="mono small plan-target">{planLine(it)}</span>
+            </span>
           </li>
         ))}
       </ol>

@@ -10,7 +10,7 @@ export interface Suggestion {
   location: DayLocation;
   level: 'pause' | 'easy' | 'moderate' | 'hard';
   reason: string;
-  garmin: { available: boolean; ageH: number | null; stale: boolean; load: LoadFocus[] | null };
+  garmin: { available: boolean; ageH: number | null; stale: boolean; readiness: number | null; sleepScore: number | null; recoveryTimeH: number | null; load: LoadFocus[] | null };
   flags: string[];
   cards: {
     id: number; category: string; intensity: 'easy' | 'moderate' | 'hard'; highlighted: boolean; tooHard: boolean;

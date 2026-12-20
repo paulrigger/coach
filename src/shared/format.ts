@@ -91,6 +91,24 @@ export function targetText(s: Pick<Step, 'reps' | 'durationS' | 'distanceM'>): s
   return '';
 }
 
+/** Dauer in Klartext: 150 → „2 min 30 s“, 60 → „1 min“, 45 → „45 s“. */
+export function fmtDuration(s: number): string {
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  if (m === 0) return `${r} s`;
+  return r === 0 ? `${m} min` : `${m} min ${r} s`;
+}
+
+/** Eine Plan-Zeile je Übung: „4 × 4 min · Pause 3 min · Zone 3“. */
+export function planLine(it: Pick<WorkoutItem, 'sets' | 'reps' | 'duration_s' | 'distance_m' | 'rest_s' | 'target_zone'>): string {
+  const target = it.duration_s ? fmtDuration(it.duration_s) : targetText({ reps: it.reps, durationS: null, distanceM: it.distance_m });
+  const multi = it.sets !== null && it.sets > 1;
+  const parts = [multi ? `${it.sets} × ${target}` : target];
+  if (it.rest_s) parts.push(multi ? `Pause ${fmtDuration(it.rest_s)}` : `danach ${fmtDuration(it.rest_s)} Pause`);
+  if (it.target_zone) parts.push(it.target_zone);
+  return parts.filter(Boolean).join(' · ');
+}
+
 /** Suchbegriff für YouTube: Übung + Gerät, damit z. B. „Rows“ als Kettlebell-Row gefunden wird. */
 export function searchTerm(name: string, equipmentNames: string[]): string {
   const extra = equipmentNames.filter((n) => n !== 'Fitnessstudio');

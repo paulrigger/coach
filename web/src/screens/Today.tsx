@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Bootstrap, DayLocation, LoadFocus, Workout } from '../../../src/shared/types.ts';
+import type { Bootstrap, Workout } from '../../../src/shared/types.ts';
 import { api, type Suggestion } from '../lib/api.ts';
 import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL } from '../lib/util.ts';
 import type { SessionRecord } from '../lib/sessions.ts';
@@ -13,26 +13,48 @@ interface Props {
 }
 
 /** Belastungsfokus aus Garmin: Ist-Last je Stufe gegen den Zielbereich (4 Wochen). */
-function LoadFocusBlock({ items }: { items: LoadFocus[] }) {
+function GarminPanel({ s, cachedNote }: { s: Suggestion; cachedNote: string }) {
   const word = { below: 'ZU GERING', within: 'IM ZIEL', above: 'ZU HOCH' } as const;
+  const g = s.garmin;
+  const items = g.load;
+  const Metric = ({ label, value }: { label: string; value: string }) => (
+    <span className="garmin-metric">
+      <span className="mono label">{label}</span>
+      <span className="display">{value}</span>
+    </span>
+  );
   return (
-    <section className="load-focus">
-      <span className="mono label">BELASTUNGSFOKUS · 4 WOCHEN</span>
-      {items.map((l) => {
-        const scale = Math.max(l.max, l.load) * 1.1 || 1;
-        const at = (x: number) => `${Math.min(100, (x / scale) * 100)}%`;
-        return (
-          <div className="load-row" key={l.key}>
-            <span className="load-name">{l.label}</span>
-            <span className="mono load-val">{Math.round(l.load)}</span>
-            <span className="load-bar" role="img" aria-label={`${l.label} ${Math.round(l.load)}, Ziel ${l.min} bis ${l.max}`}>
-              <span className="load-target" style={{ left: at(l.min), width: `calc(${at(l.max)} - ${at(l.min)})` }} />
-              <span className={`load-fill ${l.status}`} style={{ width: at(l.load) }} />
-            </span>
-            <span className={`mono small load-state ${l.status}`}>{word[l.status]}</span>
-          </div>
-        );
-      })}
+    <section className={`garmin-panel ${g.stale || !g.available ? 'stale' : ''}`}>
+      <div className="garmin-head mono">
+        <span>{ageText(g.ageH)}{g.stale ? ' · ÄLTER ALS 24 H' : ''}</span>
+        {cachedNote && <span className="dim">{cachedNote}</span>}
+      </div>
+      <div className="garmin-metrics">
+        <Metric label="READINESS" value={g.readiness === null ? '—' : String(Math.round(g.readiness))} />
+        <Metric label="SCHLAF" value={g.sleepScore === null ? '—' : String(Math.round(g.sleepScore))} />
+        <Metric label="ERHOLUNG" value={g.recoveryTimeH === null ? '—' : `${Math.round(g.recoveryTimeH)} h`} />
+      </div>
+      <p className="garmin-reason">{s.reason}.</p>
+      {items && (
+        <div className="load-focus">
+          <span className="mono label">BELASTUNGSFOKUS · 4 WOCHEN</span>
+          {items.map((l) => {
+            const scale = Math.max(l.max, l.load) * 1.1 || 1;
+            const at = (x: number) => `${Math.min(100, (x / scale) * 100)}%`;
+            return (
+              <div className="load-row" key={l.key}>
+                <span className="load-name">{l.label}</span>
+                <span className="mono load-val">{Math.round(l.load)}</span>
+                <span className="load-bar" role="img" aria-label={`${l.label} ${Math.round(l.load)}, Ziel ${l.min} bis ${l.max}`}>
+                  <span className="load-target" style={{ left: at(l.min), width: `calc(${at(l.max)} - ${at(l.min)})` }} />
+                  <span className={`load-fill ${l.status}`} style={{ width: at(l.load) }} />
+                </span>
+                <span className={`mono small load-state ${l.status}`}>{word[l.status]}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
@@ -66,12 +88,7 @@ export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
 
   return (
     <div className="screen today">
-      <div className="status-bar">
-        <span className="mono small">{ageText(s?.garmin.ageH ?? null)}</span>
-        <span className="mono small dim">{boot.cached || s?.cached ? 'OFFLINE · STAND VOM GERÄT' : ''}</span>
-      </div>
-
-      {s?.garmin.load && <LoadFocusBlock items={s.garmin.load} />}
+      {s && <GarminPanel s={s} cachedNote={boot.cached || s.cached ? 'OFFLINE · STAND VOM GERÄT' : ''} />}
 
       {resume && (
         <button className="resume" onClick={onResume}>
@@ -94,7 +111,6 @@ export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
         <button className="hero" onClick={() => open(highlight.workout!)}>
           <span className="mono label hero-label">01 / EMPFEHLUNG</span>
           <span className="display hero-title">{highlight.workout!.name}</span>
-          <span className="hero-reason">{s!.reason}.</span>
           <span className="hero-foot mono">
             <span>{INTENSITY_BARS[highlight.workout!.intensity]} {INTENSITY_LABEL[highlight.workout!.intensity]}</span>
             <span>{CAT_LABEL[highlight.workout!.category]} · {highlight.workout!.est_minutes} MIN</span>
@@ -103,9 +119,6 @@ export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
         </button>
       )}
 
-      {!highlight && s && s.cards.length > 0 && s.level !== 'pause' && (
-        <p className="pad mono small dim">{s.reason}.</p>
-      )}
 
       <div className="alts">
         {others.map((c, i) => {

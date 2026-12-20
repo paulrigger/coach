@@ -59,7 +59,7 @@ export interface SuggestionResponse {
   location: DayLocation;
   level: DayLimit['maxLevel'];
   reason: string;
-  garmin: { available: boolean; ageH: number | null; stale: boolean; load: LoadFocus[] | null };
+  garmin: { available: boolean; ageH: number | null; stale: boolean; readiness: number | null; sleepScore: number | null; recoveryTimeH: number | null; load: LoadFocus[] | null };
   flags: string[];
   cards: (Card & { workout: Workout | null })[];
   cached: boolean;
@@ -75,7 +75,10 @@ export function suggestions(db: Db, opts: { location: DayLocation; reroll?: bool
   const inputs = dayInputs(db, now);
   const limit = dailyLimit(inputs);
   const reason = reasonSentence(limit);
-  const garmin = { available: inputs.garminAgeH !== null, ageH: inputs.garminAgeH, stale: limit.flags.includes('stale'), load: inputs.loadBalance ?? null };
+  const garmin = {
+    available: inputs.garminAgeH !== null, ageH: inputs.garminAgeH, stale: limit.flags.includes('stale'),
+    readiness: inputs.readiness, sleepScore: inputs.sleepScore, recoveryTimeH: inputs.recoveryTimeH, load: inputs.loadBalance ?? null,
+  };
 
   // Vorschlag bleibt über den Tag stabil, außer „Andere Vorschläge“.
   const existing = db.prepare('SELECT * FROM daily_suggestions WHERE date = ? AND location = ? ORDER BY rank').all(date, location) as any[];

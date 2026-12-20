@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guidedSteps, roundSteps, flatSteps, targetText } from './format.ts';
+import { guidedSteps, roundSteps, flatSteps, targetText, fmtDuration, planLine } from './format.ts';
 import type { Workout } from './types.ts';
 
 const names = new Map<number, string>([[1, 'Rows'], [2, 'Swings']]);
@@ -43,4 +43,16 @@ test('target text for reps, seconds, minutes and metres', () => {
   assert.equal(targetText({ reps: null, durationS: 30, distanceM: null }), '30 s');
   assert.equal(targetText({ reps: null, durationS: 1200, distanceM: null }), '20 min');
   assert.equal(targetText({ reps: null, durationS: null, distanceM: 500 }), '500 m');
+});
+
+test('durations read as minutes and seconds', () => {
+  assert.equal(fmtDuration(150), '2 min 30 s');
+  assert.equal(fmtDuration(60), '1 min');
+  assert.equal(fmtDuration(45), '45 s');
+});
+
+test('plan line shows sets and the pause after each set', () => {
+  const it = { sets: 6, reps: null, duration_s: 150, distance_m: null, rest_s: 60, target_zone: 'Z4' };
+  assert.equal(planLine(it), '6 × 2 min 30 s · Pause 1 min · Z4');
+  assert.equal(planLine({ sets: null, reps: null, duration_s: 300, distance_m: null, rest_s: 60, target_zone: null }), '5 min · danach 1 min Pause');
 });
