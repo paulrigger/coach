@@ -4,16 +4,8 @@ import { api, type Suggestion } from '../lib/api.ts';
 import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL } from '../lib/util.ts';
 import type { SessionRecord } from '../lib/sessions.ts';
 
-const LOCS: { key: DayLocation; label: string }[] = [
-  { key: 'studio', label: 'STUDIO' },
-  { key: 'home', label: 'ZUHAUSE' },
-  { key: 'away', label: 'UNTERWEGS' },
-];
-
 interface Props {
   boot: Bootstrap & { cached: boolean };
-  location: DayLocation;
-  setLocation: (l: DayLocation) => void;
   open: (w: Workout) => void;
   resume: SessionRecord | null;
   onResume: () => void;
@@ -45,7 +37,10 @@ function LoadFocusBlock({ items }: { items: LoadFocus[] }) {
   );
 }
 
-export function Today({ boot, location, setLocation, open, resume, onResume, refreshKey }: Props) {
+/** Vorschläge hängen nur noch an den aktiven Geräten, nicht am Ort. */
+const SUGGEST_LOCATION = 'home' as const;
+
+export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
   const [s, setS] = useState<Suggestion | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,7 +49,7 @@ export function Today({ boot, location, setLocation, open, resume, onResume, ref
     setBusy(true);
     setErr(null);
     try {
-      setS(await api.suggestions(location, reroll));
+      setS(await api.suggestions(SUGGEST_LOCATION, reroll));
     } catch (e) {
       setErr(e instanceof Error && e.message !== 'offline' ? e.message : 'Keine Verbindung und kein Vorschlag auf dem Gerät');
     } finally {
@@ -62,7 +57,7 @@ export function Today({ boot, location, setLocation, open, resume, onResume, ref
     }
   };
 
-  useEffect(() => { void load(false); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [location, refreshKey]);
+  useEffect(() => { void load(false); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [refreshKey]);
 
   const highlight = s?.cards.find((c) => c.highlighted);
   const others = s?.cards.filter((c) => !c.highlighted) ?? [];
@@ -77,13 +72,6 @@ export function Today({ boot, location, setLocation, open, resume, onResume, ref
       </div>
 
       {s?.garmin.load && <LoadFocusBlock items={s.garmin.load} />}
-
-      <div className="loc-switch" role="tablist" aria-label="Tageslage">
-        {LOCS.map((l) => (
-          <button key={l.key} role="tab" aria-selected={location === l.key} className={`mono ${location === l.key ? 'on' : ''}`}
-            onClick={() => setLocation(l.key)}>{l.label}</button>
-        ))}
-      </div>
 
       {resume && (
         <button className="resume" onClick={onResume}>

@@ -1,7 +1,7 @@
 import type { Db } from './db.ts';
 import { dailyLimit, isHardSession, reasonSentence, type DayInputs, type DayLimit } from '../shared/rules.ts';
 import { pickCards, type Card, type Candidate } from '../shared/pick.ts';
-import type { Bootstrap, DayLocation, Equipment, Exercise, LoadFocus, SessionPayload, Workout, WorkoutItem, WorkoutLocation } from '../shared/types.ts';
+import type { Bootstrap, DayLocation, Equipment, Exercise, LoadFocus, SessionPayload, Workout, WorkoutItem } from '../shared/types.ts';
 
 const parseJson = <T>(s: string, fallback: T): T => { try { return JSON.parse(s) as T; } catch { return fallback; } };
 
@@ -53,11 +53,6 @@ function available(w: Workout, activeEq: Set<number>): boolean {
   return w.items.length > 0 && w.equipment_ids.every((id) => activeEq.has(id));
 }
 
-const LOCATION_MATCH: Record<DayLocation, WorkoutLocation[]> = {
-  studio: ['gym', 'any'],
-  home: ['home', 'any'],
-  away: ['away', 'any'],
-};
 
 export interface SuggestionResponse {
   date: string;
@@ -103,7 +98,7 @@ export function suggestions(db: Db, opts: { location: DayLocation; reroll?: bool
   const lastSessionWorkout = (db.prepare('SELECT workout_id FROM sessions WHERE finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1').get() as any)?.workout_id ?? null;
   const shown = new Set(existing.map((r) => r.workout_id));
   const pool: Candidate[] = boot.workouts
-    .filter((w) => w.status === 'active' && LOCATION_MATCH[location].includes(w.location) && available(w, activeEq))
+    .filter((w) => w.status === 'active' && available(w, activeEq))
     .map((w) => candidateOf(w, lastDone));
   // Beim Würfeln die bisherigen Karten meiden, solange genug übrig bleibt.
   const fresh = pool.filter((c) => !shown.has(c.id));

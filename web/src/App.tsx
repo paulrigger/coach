@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Bootstrap, DayLocation, Workout } from '../../src/shared/types.ts';
+import type { Bootstrap, Workout } from '../../src/shared/types.ts';
 import { api, AuthError } from './lib/api.ts';
 import { activeSessions, flushSync, type SessionRecord } from './lib/sessions.ts';
 import { Login } from './screens/Login.tsx';
@@ -24,7 +24,6 @@ export function App() {
   const [auth, setAuth] = useState<Auth>('checking');
   const [boot, setBoot] = useState<(Bootstrap & { cached: boolean }) | null>(null);
   const [view, setView] = useState<View>({ name: 'today' });
-  const [location, setLoc] = useState<DayLocation>(() => (localStorage.getItem('coach.location') as DayLocation) || 'home');
   const [resume, setResume] = useState<SessionRecord | null>(null);
   const [tick, setTick] = useState(0);
   const [pending, setPending] = useState(0);
@@ -73,7 +72,6 @@ export function App() {
     return () => { clearInterval(id); window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, [auth, refreshResume]);
 
-  const setLocation = (l: DayLocation) => { setLoc(l); localStorage.setItem('coach.location', l); };
   const changed = () => { setTick((t) => t + 1); void refreshResume(); };
   const reloadBoot = () => { void loadBoot().then(changed); };
 
@@ -102,7 +100,7 @@ export function App() {
       </div>
       <main className="content">
         {view.name === 'today' && (
-          <Today boot={boot} location={location} setLocation={setLocation} open={(w) => setView({ name: 'detail', workout: w })}
+          <Today boot={boot} open={(w) => setView({ name: 'detail', workout: w })}
             resume={resume} onResume={() => resume && setView({ name: 'run', uuid: resume.uuid })} refreshKey={tick} />
         )}
         {view.name === 'workouts' && <WorkoutList boot={boot} open={(w) => setView({ name: 'detail', workout: w })} onChanged={reloadBoot} />}
