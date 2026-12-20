@@ -5,6 +5,7 @@ import type { Db } from './db.ts';
 import { registerAuth, type AuthConfig } from './auth.ts';
 import { lastEntries, listSessions, loadBootstrap, suggestions, syncSessions } from './service.ts';
 import { refreshGarmin } from './garmin.ts';
+import { buildPayload, mywhooshConfigured, uploadToMyWhoosh } from './mywhoosh.ts';
 import type { DayLocation, SessionPayload } from '../shared/types.ts';
 
 const LOCATIONS: DayLocation[] = ['studio', 'home', 'away'];
@@ -83,6 +84,25 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   });
 
   app.get('/api/sessions', async () => listSessions(db));
+
+  // MyWhoosh: Vorschau (sendet nichts) und Upload (nur auf Knopfdruck).
+  const findWorkout = (id: number) => loadBootstrap(db).workouts.find((w) => w.id === id) ?? null;
+  app.get<{ Params: { id: string } }>('/api/workouts/:id/mywhoosh', async (req, reply) => {
+    const w = findWorkout(Number(req.params.id));
+    if (!w) return reply.code(404).send({ error: 'not found' });
+    const { payload, problems, time } = buildPayload('PREVIEW', w);
+    return { configured: mywhooshConfigured(), translatable: payload !== null, problems, seconds: time, payload };
+  });
+  app.post<{ Params: { id: string } }>('/api/workouts/:id/mywhoosh', async (req, reply) => {
+    const w = findWorkout(Number(req.params.id));
+    if (!w) return reply.code(404).send({ error: 'not found' });
+    if (!mywhooshConfigured()) return reply.code(503).send({ error: 'MYWHOOSH_USERNAME und MYWHOOSH_PASSWORD fehlen in der .env' });
+    try {
+      return await uploadToMyWhoosh(w);
+    } catch (e) {
+      return reply.code(502).send({ error: e instanceof Error ? e.message : 'Upload fehlgeschlagen' });
+    }
+  });
 
   app.get<{ Params: { id: string } }>('/api/workouts/:id/last', async (req) => lastEntries(db, Number(req.params.id)));
 

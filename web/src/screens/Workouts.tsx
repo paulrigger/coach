@@ -72,6 +72,20 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
   const eqName = (id: number) => boot.equipment.find((e) => e.id === id)?.name ?? '';
   const missing = w.equipment_ids.filter((id) => !boot.equipment.find((e) => e.id === id)?.active).map(eqName);
   const steps = flatSteps(w, names);
+  const [mwMsg, setMwMsg] = useState<string | null>(null);
+  const [mwBusy, setMwBusy] = useState(false);
+  const sendMyWhoosh = async () => {
+    setMwBusy(true);
+    setMwMsg(null);
+    try {
+      await api.mywhooshUpload(w.id);
+      setMwMsg('An MyWhoosh gesendet. Im Workout-Builder unter „Meine Workouts“ prüfen.');
+    } catch (e) {
+      setMwMsg(e instanceof Error ? e.message : 'Senden fehlgeschlagen');
+    } finally {
+      setMwBusy(false);
+    }
+  };
 
   const start = async () => {
     unlockAudio();
@@ -113,6 +127,12 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
         ))}
       </ol>
       <button className="btn btn-paper btn-xl" onClick={start} disabled={w.items.length === 0}>TRAINING STARTEN →</button>
+      {w.category === 'cardio' && (
+        <>
+          <button className="btn btn-ghost" onClick={sendMyWhoosh} disabled={mwBusy || w.items.length === 0}>AN MYWHOOSH SENDEN</button>
+          {mwMsg && <p className="mono small">{mwMsg}</p>}
+        </>
+      )}
       {cueEx && <CueSheet ex={cueEx} equipment={boot.equipment} onClose={() => setCueEx(null)} onSaved={() => setCueEx(null)} />}
     </div>
   );
