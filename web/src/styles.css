@@ -71,12 +71,12 @@ textarea { resize: vertical; }
 
 /* App shell */
 /* black-translucent: Inhalt reicht bis unter die Statusleiste; oben Abstand zur Safe Area lassen. */
-.app { min-height: 100dvh; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; padding-top: env(safe-area-inset-top); }
+.app { min-height: 100dvh; display: flex; flex-direction: column; width: 100%; padding-top: env(safe-area-inset-top); }
 .topline { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; height: 48px; border-bottom: 1px solid var(--border-hairline); }
 .topline .link { font-size: 20px; min-width: 48px; justify-content: center; }
 .content { flex: 1; padding-bottom: 72px; }
 .screen { min-height: 100%; display: flex; flex-direction: column; }
-.tabbar { position: fixed; bottom: 0; left: 0; right: 0; max-width: 560px; margin: 0 auto; height: 64px; display: grid; grid-template-columns: repeat(3, 1fr);
+.tabbar { position: fixed; bottom: 0; left: 0; right: 0; height: 64px; display: grid; grid-template-columns: repeat(3, 1fr);
   background: var(--bg-canvas); border-top: 1px solid var(--border-hairline); padding-bottom: env(safe-area-inset-bottom); }
 .tabbar button { font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; min-height: 48px; text-align: center; opacity: 0.45; }
 .tabbar button + button { border-left: 1px solid var(--border-hairline); }
@@ -195,3 +195,17 @@ textarea { resize: vertical; }
 .load-state { text-align: right; color: var(--text-secondary); }
 .load-state.below { color: var(--status-warn); }
 .load-state.above { color: var(--status-error); }
+
+/* Breite Bildschirme (iPad, Desktop): volle Breite, Heute zweispaltig */
+@media (min-width: 900px) {
+  .screen.today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .screen.today > .status-bar, .screen.today > .loc-switch, .screen.today > .load-focus,
+  .screen.today > .resume, .screen.today > p, .screen.today > .reroll { grid-column: 1 / -1; }
+  .screen.today > .hero { margin: 16px 0 0 16px; }
+  /* ohne Alternativen: Empfehlung über die volle Breite */
+  .screen.today > .hero:has(+ .reroll) { grid-column: 1 / -1; margin: 16px 16px 0; }
+  .screen.today > .alts { margin: 16px 16px 0 0; border-top: 0; }
+  .loc-switch, .status-bar, .load-focus { padding-left: 16px; padding-right: 16px; }
+  .detail { padding: 24px 32px; }
+  .sheet { max-width: 720px; }
+}
