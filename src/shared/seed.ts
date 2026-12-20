@@ -74,7 +74,7 @@ interface ItemSeed {
 }
 export interface WorkoutSeed {
   name: string; category: Category; format: Format; location: WorkoutLocation; intensity: Intensity;
-  est: number; rounds?: number; rest?: number; status: WorkoutStatus; items: ItemSeed[];
+  est: number; rounds?: number; rest?: number; status: WorkoutStatus; items: ItemSeed[]; hint?: string;
 }
 
 export const SEED_WORKOUTS: WorkoutSeed[] = [
@@ -174,27 +174,27 @@ export const SEED_WORKOUTS: WorkoutSeed[] = [
  *  Wird per Marke einmal in bestehende Datenbanken nachgetragen (db.ts „rowing-v1“). */
 export const SEED_ROWING: WorkoutSeed[] = [
   {
-    name: 'Rudern locker 20 min', category: 'rowing', format: 'guided', location: 'home', intensity: 'easy', est: 22, status: 'active',
+    name: 'Rudern locker 20 min', category: 'rowing', hint: "Kein Preset in SmartRow. Als Zeitfahrt mit 20:00 starten.", format: 'guided', location: 'home', intensity: 'easy', est: 22, status: 'active',
     items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern locker', duration_s: 1200, zone: 'Z2', note: '18–20 Schläge/min, Atem ruhig, Rücken gerade' }],
   },
   {
-    name: 'Rudern Grundlage 40 min', category: 'rowing', format: 'guided', location: 'home', intensity: 'easy', est: 42, status: 'active',
+    name: 'Rudern Grundlage 40 min', category: 'rowing', hint: "Kein Preset in SmartRow. Als Zeitfahrt mit 40:00 starten.", format: 'guided', location: 'home', intensity: 'easy', est: 42, status: 'active',
     items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern gleichmäßig', duration_s: 2400, zone: 'Z2', note: '20–22 Schläge/min, Splits konstant halten' }],
   },
   {
-    name: 'Rudern Schwelle 4 × 4 min', category: 'rowing', format: 'guided', location: 'home', intensity: 'moderate', est: 30, status: 'active',
+    name: 'Rudern Schwelle 4 × 4 min', category: 'rowing', hint: "Kein exaktes Preset. Am nächsten: Intermediate › 04 „02:00 on / 01:00 rest (x5)“. Exakt: im Workout Builder (Your Workouts) 4 × 4:00 mit 3:00 Pause anlegen.", format: 'guided', location: 'home', intensity: 'moderate', est: 30, status: 'active',
     items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 4 min zügig', duration_s: 240, sets: 4, rest_s: 180, zone: 'Z3', note: '22–24 Schläge/min, Splits gleichmäßig, Pause locker rudern' }],
   },
   {
-    name: 'Rudern Hoch Aerob 6 × 2:30', category: 'rowing', format: 'guided', location: 'home', intensity: 'moderate', est: 30, status: 'active',
+    name: 'Rudern Hoch Aerob 6 × 2:30', category: 'rowing', hint: "Exakt in SmartRow: Intermediate › 03 „02:30 / 01:00 min rest (x6)“.", format: 'guided', location: 'home', intensity: 'moderate', est: 30, status: 'active',
     items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 2:30 hart', duration_s: 150, sets: 6, rest_s: 60, zone: 'Z4', note: '24–26 Schläge/min, Pause 1:00 locker rudern' }],
   },
   {
-    name: 'Rudern 4 × 500 m', category: 'rowing', format: 'guided', location: 'home', intensity: 'hard', est: 25, status: 'active',
+    name: 'Rudern 4 × 500 m', category: 'rowing', hint: "Kein exaktes Preset. Am nächsten: SR Favorites › 05 „500m / 01:00 rest (x6)“ (dort 1:00 Pause, hier 2:00).", format: 'guided', location: 'home', intensity: 'hard', est: 25, status: 'active',
     items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 500 m schnell', distance_m: 500, sets: 4, rest_s: 120, zone: 'Z4', note: 'Gleichmäßiger Split, letzte 100 m nicht überziehen' }],
   },
   {
-    name: 'Rudern Pyramide 1–4–1 min', category: 'rowing', format: 'guided', location: 'home', intensity: 'hard', est: 35, status: 'active',
+    name: 'Rudern Pyramide 1–4–1 min', category: 'rowing', hint: "Kein Preset in SmartRow (die Pyramiden dort sind Schlag-, Kalorien- oder Distanz-Pyramiden). Im Workout Builder anlegen: 1-2-3-4-3-2-1 min.", format: 'guided', location: 'home', intensity: 'hard', est: 35, status: 'active',
     items: [
       { ex: 'Rudern (WaterRower)', label: 'Rudern 1 min', duration_s: 60, zone: 'Z4', rest_s: 60 },
       { ex: 'Rudern (WaterRower)', label: 'Rudern 2 min', duration_s: 120, zone: 'Z4', rest_s: 60 },

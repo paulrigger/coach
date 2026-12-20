@@ -1,9 +1,16 @@
 // Netzwerkzugriff mit Offline-Cache. Antwort 401 → Login-Maske.
 import type { Bootstrap, DayLocation, LoadFocus, SessionPayload, Workout } from '../../../src/shared/types.ts';
+import type { OutdoorVerdict, WeatherNow } from '../../../src/shared/weather.ts';
 import { kv } from './idb.ts';
 
 export class AuthError extends Error {}
 export class OfflineError extends Error {}
+
+export interface WeatherInfo {
+  configured: boolean;
+  data: WeatherNow | null;
+  outdoor: OutdoorVerdict;
+}
 
 export interface Suggestion {
   date: string;
@@ -55,6 +62,10 @@ export const api = {
       }
       throw e;
     }
+  },
+
+  async weather(): Promise<WeatherInfo> {
+    return call<WeatherInfo>('GET', '/api/weather');
   },
 
   async suggestions(location: DayLocation, reroll = false): Promise<Suggestion> {

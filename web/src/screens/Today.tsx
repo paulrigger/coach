@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Bootstrap, Workout } from '../../../src/shared/types.ts';
-import { api, type Suggestion } from '../lib/api.ts';
+import { api, type Suggestion, type WeatherInfo } from '../lib/api.ts';
 import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL } from '../lib/util.ts';
+import { wmoLabel } from '../../../src/shared/weather.ts';
 import type { SessionRecord } from '../lib/sessions.ts';
 
 interface Props {
@@ -59,6 +60,27 @@ function GarminPanel({ s, cachedNote }: { s: Suggestion; cachedNote: string }) {
   );
 }
 
+/** Wetter-Leiste im Stil der App: Temperatur groß, Tageslicht und ob Draußen passt. */
+function WeatherPanel({ wx }: { wx: WeatherInfo }) {
+  if (!wx.configured || !wx.data) return null;
+  const d = wx.data;
+  const wl = wmoLabel(d.code);
+  const minLeft = Math.max(0, Math.round((d.sunsetMs - Date.now()) / 60_000));
+  const light = minLeft >= 60 ? `NOCH ${Math.floor(minLeft / 60)} H ${minLeft % 60} MIN` : `NOCH ${minLeft} MIN`;
+  const clock = (ms: number) => new Date(ms).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' });
+  const ok = wx.outdoor.ok;
+  return (
+    <section className={`weather-panel ${ok ? 'ok' : ''}`} aria-label="Wetter">
+      <div className="weather-main">
+        <span className="display weather-temp">{Math.round(d.tempC)}°</span>
+        <span className="mono weather-desc">{wl.label}<br />WIND {Math.round(d.windKmh)} KM/H · REGEN {d.precipProbPct} %</span>
+      </div>
+      <div className="weather-light mono">SONNENUNTERGANG {clock(d.sunsetMs)} · {light}</div>
+      <div className="weather-verdict mono">{ok ? 'DRAUSSEN OK' : `DRAUSSEN NEIN · ${wx.outdoor.reasons.join(' · ').toUpperCase()}`}</div>
+    </section>
+  );
+}
+
 /** Vorschläge hängen nur noch an den aktiven Geräten, nicht am Ort. */
 const SUGGEST_LOCATION = 'home' as const;
 
@@ -66,6 +88,7 @@ export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
   const [s, setS] = useState<Suggestion | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [wx, setWx] = useState<WeatherInfo | null>(null);
 
   const load = async (reroll = false) => {
     setBusy(true);
@@ -79,7 +102,11 @@ export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
     }
   };
 
-  useEffect(() => { void load(false); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [refreshKey]);
+  useEffect(() => {
+    void load(false);
+    api.weather().then(setWx).catch(() => setWx(null));
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [refreshKey]);
 
   const highlight = s?.cards.find((c) => c.highlighted);
   const others = s?.cards.filter((c) => !c.highlighted) ?? [];
@@ -89,6 +116,7 @@ export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
   return (
     <div className="screen today">
       {s && <GarminPanel s={s} cachedNote={boot.cached || s.cached ? 'OFFLINE · STAND VOM GERÄT' : ''} />}
+      {wx && <WeatherPanel wx={wx} />}
 
       {resume && (
         <button className="resume" onClick={onResume}>

@@ -65,6 +65,8 @@ export interface Workout {
   items: WorkoutItem[];
   /** Alle Geräte, die die Übungen des Workouts brauchen. */
   equipment_ids: number[];
+  /** Hinweis, wo es das gleiche Training in der Geräte-App gibt (z. B. SmartRow). */
+  hint: string | null;
 }
 
 export interface Bootstrap {

@@ -6,7 +6,7 @@ import type { Workout } from './types.ts';
 const names = new Map<number, string>([[1, 'Rows'], [2, 'Swings']]);
 const w = (over: Partial<Workout>): Workout => ({
   id: 1, name: 'x', category: 'kettlebell', format: 'flow', location: 'home', intensity: 'hard', est_minutes: 10,
-  rounds: 2, rest_between_rounds_s: 60, status: 'active', source: 'seed', created_at: '', equipment_ids: [], items: [
+  rounds: 2, rest_between_rounds_s: 60, status: 'active', source: 'seed', created_at: '', equipment_ids: [], hint: null, items: [
     { id: 1, position: 1, block: 'A', exercise_id: 1, label: null, sets: null, reps: 5, duration_s: null, distance_m: null, target_weight_kg: null, target_zone: null, rest_s: null, note: null },
     { id: 2, position: 2, block: 'A', exercise_id: 2, label: 'Swing-Serie', sets: 3, reps: 10, duration_s: null, distance_m: null, target_weight_kg: null, target_zone: null, rest_s: 90, note: null },
   ], ...over,

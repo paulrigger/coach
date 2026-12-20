@@ -6,6 +6,8 @@ import { registerAuth, type AuthConfig } from './auth.ts';
 import { lastEntries, listSessions, loadBootstrap, suggestions, syncSessions } from './service.ts';
 import { refreshGarmin } from './garmin.ts';
 import { buildPayload, isBikeWorkout, mywhooshConfigured, uploadToMyWhoosh } from './mywhoosh.ts';
+import { getWeather, weatherConfigured } from './weather.ts';
+import { outdoorCheck } from '../shared/weather.ts';
 import type { DayLocation, SessionPayload } from '../shared/types.ts';
 
 const LOCATIONS: DayLocation[] = ['studio', 'home', 'away'];
@@ -80,7 +82,14 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
     if (!LOCATIONS.includes(location)) return reply.code(400).send({ error: 'bad location' });
     // Frische Garmin-Werte vor der Empfehlung, höchstens 8 s warten (sonst mit dem Cache rechnen).
     await Promise.race([refreshGarmin(db).catch(() => null), new Promise((r) => setTimeout(r, 8000))]);
-    return suggestions(db, { location, reroll: req.query.reroll === '1' });
+    const weather = await getWeather();
+    return suggestions(db, { location, reroll: req.query.reroll === '1', weather });
+  });
+
+  // Wetter für die Anzeige (Heute) und die Draußen-Regel.
+  app.get('/api/weather', async () => {
+    const data = await getWeather();
+    return { configured: weatherConfigured(), data, outdoor: outdoorCheck(data, Date.now(), 30) };
   });
 
   app.get('/api/sessions', async () => listSessions(db));

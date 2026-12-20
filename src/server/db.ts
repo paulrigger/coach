@@ -143,6 +143,12 @@ function migrate(db: Db) {
 function migrateColumns(db: Db) {
   const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
   if (!cols('garmin_daily').includes('load_json')) db.exec('ALTER TABLE garmin_daily ADD COLUMN load_json TEXT');
+  if (!cols('workouts').includes('hint')) {
+    db.exec('ALTER TABLE workouts ADD COLUMN hint TEXT');
+    // Bestehende Rudereinheiten (Pi) bekommen den SmartRow-Hinweis aus dem Seed.
+    const upd = db.prepare('UPDATE workouts SET hint = ? WHERE name = ? AND hint IS NULL');
+    for (const w of SEED_ROWING) if (w.hint) upd.run(w.hint, w.name);
+  }
   if (!cols('exercises').includes('summary')) {
     db.exec('ALTER TABLE exercises ADD COLUMN summary TEXT');
     // Bestehende Übungen (Pi) bekommen die Startbeschreibung aus dem Seed, wenn noch keine da ist.
@@ -199,12 +205,12 @@ function seedOnce(db: Db, key: string, list: WorkoutSeed[]) {
 }
 
 function insertWorkouts(db: Db, list: WorkoutSeed[], exId: Map<string, number>, now: string) {
-  const insW = db.prepare(`INSERT INTO workouts (name, category, format, location, intensity, est_minutes, rounds, rest_between_rounds_s, status, source, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?)`);
+  const insW = db.prepare(`INSERT INTO workouts (name, category, format, location, intensity, est_minutes, rounds, rest_between_rounds_s, status, source, created_at, hint)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?, ?)`);
   const insI = db.prepare(`INSERT INTO workout_items (workout_id, position, block, exercise_id, label, sets, reps, duration_s, distance_m, target_weight_kg, target_zone, rest_s, note)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`);
   for (const w of list) {
-    const r = insW.run(w.name, w.category, w.format, w.location, w.intensity, w.est, w.rounds ?? null, w.rest ?? null, w.status, now);
+    const r = insW.run(w.name, w.category, w.format, w.location, w.intensity, w.est, w.rounds ?? null, w.rest ?? null, w.status, now, w.hint ?? null);
     const wid = Number(r.lastInsertRowid);
     w.items.forEach((it, i) => {
       const ex = it.ex ? exId.get(it.ex) : undefined;

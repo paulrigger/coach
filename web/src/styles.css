@@ -197,6 +197,14 @@ textarea { resize: vertical; }
 .wfilter-row .chip { min-height: 40px; font-size: 12px; }
 .rounds { padding: 8px 16px; margin: 0; border-bottom: 1px solid var(--border-hairline); }
 .plan-text { display: grid; gap: 4px; min-width: 0; }
+.hint { color: var(--text-primary); line-height: 1.4; margin: 0; }
+.weather-panel { margin: 16px 16px 0; padding: 14px 16px; border: 1px solid var(--border-hairline); display: grid; gap: 8px; }
+.weather-panel.ok { background: var(--bg-paper); color: var(--text-on-paper); border-color: var(--bg-paper); }
+.weather-main { display: flex; align-items: center; gap: 16px; }
+.weather-temp { font-size: 52px; line-height: 1; }
+.weather-desc { font-size: 12px; line-height: 1.4; opacity: 0.85; }
+.weather-light, .weather-verdict { font-size: 12px; }
+.weather-verdict { font-weight: 700; letter-spacing: 0.08em; }
 .plan-target { color: var(--text-secondary); }
 .load-focus > .label { color: var(--text-primary); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; padding-bottom: 8px; border-bottom: 1px solid var(--border-hairline); }
 .load-row { display: grid; grid-template-columns: 96px 48px 1fr 92px; align-items: center; gap: 8px; min-height: 28px; }
@@ -214,7 +222,7 @@ textarea { resize: vertical; }
 /* Breite Bildschirme (iPad, Desktop): volle Breite, Heute zweispaltig */
 @media (min-width: 900px) {
   .screen.today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
-  .screen.today > .garmin-panel,
+  .screen.today > .garmin-panel, .screen.today > .weather-panel,
   .screen.today > .resume, .screen.today > p, .screen.today > .reroll { grid-column: 1 / -1; }
   .screen.today > .hero { margin: 16px 0 0 16px; }
   /* ohne Alternativen: Empfehlung über die volle Breite */

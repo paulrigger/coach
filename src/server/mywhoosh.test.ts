@@ -9,7 +9,7 @@ const item = (position: number, over: Partial<WorkoutItem>): WorkoutItem => ({
 });
 const workout = (items: WorkoutItem[]): Workout => ({
   id: 7, name: 'Kickr Test', category: 'cardio', format: 'guided', location: 'home', intensity: 'hard', est_minutes: 30,
-  rounds: null, rest_between_rounds_s: null, status: 'draft', source: 'seed', created_at: '2026-12-20', items, equipment_ids: [],
+  rounds: null, rest_between_rounds_s: null, status: 'draft', source: 'seed', created_at: '2026-12-20', items, equipment_ids: [], hint: null,
 });
 
 test('intervals: sets with recovery in one interval group, warm-up and cool-down around', () => {

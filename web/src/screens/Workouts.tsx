@@ -141,6 +141,7 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
           {w.rest_between_rounds_s ? `PAUSE ZWISCHEN DEN RUNDEN ${fmtDuration(w.rest_between_rounds_s).toUpperCase()}` : ''}
         </p>
       )}
+      {w.hint && <p className="mono small hint">SMARTROW · {w.hint}</p>}
       <p className="mono small dim">GERÄTE: {w.equipment_ids.map(eqName).filter(Boolean).join(' · ') || 'EIGENGEWICHT'}</p>
       {missing.length > 0 && <p className="mono small warn">FEHLT GERADE: {missing.join(', ')} · STARTEN IST TROTZDEM MÖGLICH</p>}
       {w.format === 'flow' && kbWeights.length > 0 && (
