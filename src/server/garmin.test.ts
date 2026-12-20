@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { garminStartMs, matchSessions, toActivityRows, toDailyRow, toLoadFocus } from './garmin.ts';
+import { garminStartMs, matchSessions, parseToolText, toActivityRows, toDailyRow, toLoadFocus } from './garmin.ts';
 
 test('readiness: the latest snapshot of the day counts, morning values fill the rest', () => {
   const readiness = [
@@ -71,4 +71,9 @@ test('load focus: three levels in Garmin order, status from target range', () =>
 test('load focus: incomplete data gives null, not a guess', () => {
   assert.equal(toLoadFocus({ anaerobic: { load: 1, target_min: 0, target_max: 2 } }), null);
   assert.equal(toLoadFocus(null), null);
+});
+
+test('plain-text "no data" answer from Garmin is null, not an error (kept the refresh alive at night)', () => {
+  assert.equal(parseToolText('No training readiness data for this date'), null);
+  assert.deepEqual(parseToolText('{"score": 66}'), { score: 66 });
 });

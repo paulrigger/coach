@@ -42,7 +42,17 @@ export async function mcpCall(tool: string, args: Record<string, unknown>): Prom
   const line = text.split('\n').find((l) => l.startsWith('data: '));
   const msg = JSON.parse(line ? line.slice(6) : text);
   if (msg.error || msg.result?.isError) throw new Error(`garmin ${tool}: ${JSON.stringify(msg.error ?? msg.result?.content)}`);
-  return JSON.parse(msg.result.content[0].text);
+  return parseToolText(msg.result.content[0].text);
+}
+
+/** Antwort eines Tools als Daten. Klartext wie „No training readiness data…“ heißt: (noch) keine Werte, also null.
+ *  Verbindungs- und Protokollfehler werfen weiter, damit der Abruf-Backoff greift. */
+export function parseToolText(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 // ---------- reine Umwandlung (getestet) ----------
@@ -201,9 +211,13 @@ async function doRefresh(db: Db, now: Date): Promise<RefreshResult> {
   const d = toDailyRow(date, readiness, morning, hrv, balance);
   db.prepare(`INSERT INTO garmin_daily (date, readiness, sleep_score, hrv_weekly_avg, recovery_time_h, acute_load, load_json, raw_json, fetched_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(date) DO UPDATE SET readiness = excluded.readiness, sleep_score = excluded.sleep_score,
-      hrv_weekly_avg = excluded.hrv_weekly_avg, recovery_time_h = excluded.recovery_time_h,
-      acute_load = excluded.acute_load, load_json = excluded.load_json, raw_json = excluded.raw_json, fetched_at = excluded.fetched_at`)
+    ON CONFLICT(date) DO UPDATE SET readiness = COALESCE(excluded.readiness, garmin_daily.readiness),
+      sleep_score = COALESCE(excluded.sleep_score, garmin_daily.sleep_score),
+      hrv_weekly_avg = COALESCE(excluded.hrv_weekly_avg, garmin_daily.hrv_weekly_avg),
+      recovery_time_h = COALESCE(excluded.recovery_time_h, garmin_daily.recovery_time_h),
+      acute_load = COALESCE(excluded.acute_load, garmin_daily.acute_load),
+      load_json = COALESCE(excluded.load_json, garmin_daily.load_json),
+      raw_json = excluded.raw_json, fetched_at = excluded.fetched_at`)
     .run(d.date, d.readiness, d.sleep_score, d.hrv_weekly_avg, d.recovery_time_h, d.acute_load, d.load_json, d.raw_json, now.toISOString());
 
   const upAct = db.prepare(`INSERT INTO garmin_activities (id, type, name, start, duration_s, avg_hr, max_hr, raw_json)
