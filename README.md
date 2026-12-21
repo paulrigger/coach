@@ -167,4 +167,9 @@ Morgenjob: nicht nötig, der 30-min-Abruf deckt den Morgen ab.
 - **Pläne:** `GET /api/plans`, `PUT /api/plans/:id` (`active` aktiviert Plan und seine Workouts, `paused` nur den Plan). Kein Löschen.
 - Studioplan per Foto geht damit schon ohne MCP (siehe Doku).
 
-Noch offen: MCP-Server `coach-mcp` (nutzt dieselben Funktionen; externer Zugang/OAuth am Pi nach Freigabe), monatlicher Claude-Job, Web-Push (Phase 4).
+- **MCP-Server `coach-mcp`** unter `POST /mcp` (`docs/mcp.md`): lesen (Workouts, Übungen, Geräte, Sessions, Pläne), prüfen,
+  `create_workout` und `create_plan` als Entwurf. Kein Lösch- oder Aktivierwerkzeug. Intern ohne Token, über Caddy nur mit `COACH_MCP_TOKEN`.
+- **Harte Einheit:** RPE ≥ 8 oder Ø-Puls ≥ 150 (≈ 89 % der Laktatschwelle 168 bpm), `src/shared/rules.ts`.
+
+Noch offen: externer Zugang für coach-mcp (OAuth-Vorstufe wie beim Garmin-MCP, am Pi nach Freigabe, Schritte in `docs/mcp.md`),
+danach der monatliche Claude-Job (Prompt in `docs/mcp.md`). Phase 4 (Web-Push, Gewichtsverlauf, Rundenzeiten) nur bei Bedarf.

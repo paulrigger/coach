@@ -10,6 +10,7 @@ import { getWeather } from './weather.ts';
 import { geocode, getWeatherPlace, setWeatherPlace, validPlace } from './settings.ts';
 import { whereIs } from './where.ts';
 import { checkTransfer, exportTransfer, importTransfer, listPlans, setPlanStatus } from './transfer.ts';
+import { registerMcp } from './mcp.ts';
 import { outdoorCheck } from '../shared/weather.ts';
 import { EQUIPMENT_CATEGORIES, type DayLocation, type SessionPayload } from '../shared/types.ts';
 
@@ -18,6 +19,7 @@ const LOCATIONS: DayLocation[] = ['studio', 'home', 'away'];
 export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: string; logger?: boolean }): FastifyInstance {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 5 * 1024 * 1024 });
   registerAuth(app, opts.auth);
+  registerMcp(app, db);
 
   app.get('/api/health', async () => ({ ok: true }));
 

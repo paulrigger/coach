@@ -67,8 +67,11 @@ test('hard session: RPE >= 8 is hard, 7 is not', () => {
   assert.equal(isHardSession({ rpe: 7 }), false);
   assert.equal(isHardSession({ rpe: null }), false);
 });
-test('hard session by heart rate only when threshold is configured', () => {
-  assert.equal(isHardSession({ rpe: 5, avgHr: 175 }), false);
+test('hard session by average heart rate from 150 bpm; switched off with null', () => {
+  assert.equal(isHardSession({ rpe: 5, avgHr: 150 }), true);
+  assert.equal(isHardSession({ rpe: 5, avgHr: 149 }), false);
+  assert.equal(isHardSession({ rpe: 5, avgHr: null }), false);
+  assert.equal(isHardSession({ rpe: 5, avgHr: 175 }, { ...RULES, hardHrAvg: null }), false);
 });
 
 test('reason sentence contains the numbers that drove the verdict', () => {

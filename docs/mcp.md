@@ -1,0 +1,70 @@
+# coach-mcp
+
+MCP-Server von Coach, eingebaut in den Coach-Server: `POST /mcp` (Streamable HTTP, zustandslos, JSON-Antworten, kein SSE).
+Code: `src/server/mcp.ts`, Tests: `src/server/mcp.test.ts`. Format der Pakete: `docs/austauschformat.md`.
+
+## Werkzeuge
+
+| Werkzeug | Art | Wofür |
+|---|---|---|
+| `list_workouts` | lesen | Workouts mit Status, Geräten, Anzahl Einheiten, zuletzt, Ø-RPE, Daumen. Filter `status`, `category` |
+| `get_workout` | lesen | ein Workout mit allen Schritten (`name`) |
+| `get_exercises` | lesen | Übungen mit Ort, Geräten, Stichworten |
+| `get_equipment` | lesen | Geräte mit Art, Standort, aktiv, mitnehmbar, Gewichten |
+| `get_sessions` | lesen | Verlauf der letzten `days` Tage (Standard 30): Workout, Dauer, RPE, Bewertung, Notiz |
+| `get_plans` | lesen | Pläne mit Zeitraum, Status, Workouts |
+| `check_import` | lesen | Paket prüfen, ohne zu speichern |
+| `create_workout` | anlegen | `workout` (+ optional neue `exercises`) als **Entwurf** |
+| `create_plan` | anlegen | `plan` (+ optional `workouts`, `exercises`) als **Entwurf** |
+
+Kein Lösch-, Aktivier- oder Änderungswerkzeug. Übernehmen, Aktivieren und Pausieren macht Paul in der App.
+Die Grundidee wird beim Anlegen geprüft (siehe Austauschformat); Verstöße kommen als Werkzeugfehler zurück, gespeichert wird dann nichts.
+
+## Beispielaufrufe
+
+Studioplan aus einem Foto:
+```json
+{ "name": "create_plan", "arguments": {
+  "exercises": [{ "name": "Beinpresse", "location": "gym", "equipment": ["Fitnessstudio"], "cues": ["Rücken an der Lehne"] }],
+  "workouts": [{ "name": "Studio A", "category": "strength", "format": "strength", "location": "gym", "intensity": "moderate", "est_minutes": 50,
+    "items": [{ "exercise": "Beinpresse", "block": "A", "sets": 3, "reps": 12, "target_weight_kg": 80 }] }],
+  "plan": { "name": "Studio Jänner", "valid_from": "2027-01-01", "valid_to": "2027-01-31", "workouts": ["Studio A"] } } }
+```
+
+Ein neues Kettlebell-Workout:
+```json
+{ "name": "create_workout", "arguments": { "workout": {
+  "name": "KB Leiter 2-4-6", "category": "kettlebell", "format": "flow", "location": "home", "intensity": "moderate", "est_minutes": 25,
+  "rounds": 3, "rest_between_rounds_s": 90,
+  "items": [{ "exercise": "Swings", "reps": 10 }, { "exercise": "Goblet Squats", "reps": 8 }, { "exercise": "Rows", "reps": 8 }] } } }
+```
+
+Verlauf: `{ "name": "get_sessions", "arguments": { "days": 60 } }`
+
+## Zugang
+
+- **Intern** (am Pi bzw. im Docker-Netz, ohne `X-Forwarded-For`): ohne Token. Test:
+  `curl -s -X POST http://127.0.0.1:8094/mcp -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
+- **Über Caddy** (`https://coach.paulrigger.ddnsfree.com/mcp`): nur mit `Authorization: Bearer $COACH_MCP_TOKEN`.
+  Ohne gesetzten Token antwortet `/mcp` von außen mit 403. Das App-Login (Cookie) gilt für `/mcp` nicht.
+
+## Freischalten am Pi (nach Pauls Freigabe, Arbeitsregeln beachten)
+
+1. Token erzeugen und in die Coach-`.env`: `COACH_MCP_TOKEN=$(openssl rand -hex 32)`, Container neu starten.
+2. Nachsehen, wie der Garmin-MCP für Claude erreichbar ist (OAuth-Vorstufe, Proxy, Subdomain). Für coach-mcp **dasselbe Muster** nutzen:
+   die OAuth-Vorstufe leitet an `http://127.0.0.1:8094/mcp` (intern, ohne Token) oder an `https://coach…/mcp` mit dem Bearer-Token weiter.
+   Proxy-/Caddy-Änderungen nur nach Rückfrage und mit Backup.
+3. In Claude als Connector hinzufügen und mit `tools/list` und `get_equipment` prüfen.
+
+## Prompt für den Monatsjob (geplanter Task in Claude, erst wenn der Connector läuft)
+
+> Coach-Monatsjob. Nutze den Connector coach-mcp.
+> 1. Lies `get_equipment` (nur aktive Geräte), `get_exercises`, `list_workouts` und `get_sessions` (60 Tage).
+> 2. Kategorien im Wechsel: in ungeraden Monaten kettlebell, strength, mobility; in geraden hyrox, bodyweight, cardio. Je Kategorie 2 neue Workouts.
+> 3. Keine Dubletten zu bestehenden Workouts. Was nie gestartet oder mit Daumen runter bewertet wurde, nicht in ähnlicher Form wiederholen.
+>    Auf Balance achten: Drücken/Ziehen, Knie/Hüfte, hart/locker.
+> 4. Vorhandene Übungen wiederverwenden. Neue nur mit kurzen Stichworten (höchstens 5) und ohne Video-Link.
+> 5. Grundidee: Nur Einheiten, die Coach selbst führt (Kettlebell, Kraft, Hyrox zuhause ohne Laufen und Burpees, Eigengewicht, Mobility).
+>    Keine Läufe oder Ausfahrten mit Vorgaben, kein Rudern ohne exaktes SmartRow-Preset, keine Intervalle für Garmin oder MyWhoosh.
+> 6. Jedes Workout zuerst mit `check_import` prüfen, dann mit `create_workout` als Entwurf anlegen.
+> 7. Zum Schluss kurz berichten: neue Entwürfe mit einem Satz je Workout, und pro neuem Workout höchstens ein altes, das Paul pausieren könnte (mit Grund).

@@ -16,8 +16,9 @@ export const RULES = {
   garminStaleH: 24,
   /** RPE ab dem eine Einheit als „hart“ gilt. */
   hardRpe: 8,
-  /** Ø-Puls-Schwelle für „hart“. Offen: Wert fehlt noch, daher null = aus. */
-  hardHrAvg: null as number | null,
+  /** Ø-Puls der ganzen Einheit (Garmin-Aktivität), ab dem sie als „hart“ gilt. 150 ≈ 89 % der Laktatschwelle (168 bpm, Garmin 25.11.2026).
+   *  Gilt zusätzlich zu RPE ≥ hardRpe. null = aus. */
+  hardHrAvg: 150 as number | null,
 } as const;
 
 export interface DayInputs {
@@ -127,7 +128,7 @@ export function allowed(level: Intensity, max: Level): boolean {
 /** Eine abgeschlossene Einheit gilt als hart, wenn RPE oder Ø-Puls darüber liegen. */
 export function isHardSession(s: { rpe: number | null; avgHr?: number | null }, rules = RULES): boolean {
   if (s.rpe !== null && s.rpe >= rules.hardRpe) return true;
-  if (rules.hardHrAvg !== null && s.avgHr != null && s.avgHr > rules.hardHrAvg) return true;
+  if (rules.hardHrAvg !== null && s.avgHr != null && s.avgHr >= rules.hardHrAvg) return true;
   return false;
 }
 
