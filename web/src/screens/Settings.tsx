@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { EQUIPMENT_CATEGORIES, type Bootstrap, type Equipment, type EquipmentCategory } from '../../../src/shared/types.ts';
 import { api, type GeoResult, type WeatherPlace } from '../lib/api.ts';
 import { autoPortable, isPortable } from '../../../src/shared/place.ts';
-import { audioPrefs, speak, unlockAudio } from '../lib/device.ts';
+import { audioPrefs, germanVoices, speak, speakWith, unlockAudio, voicePref } from '../lib/device.ts';
 import { VoiceProbe } from './VoiceProbe.tsx';
 
 /** Standort fürs Wetter: Ort suchen (Open-Meteo), antippen, gespeichert. Standard ist Lustenau. */
@@ -62,6 +62,40 @@ function WeatherPlaceSection({ offline, onSaved }: { offline: boolean; onSaved: 
 
 interface Props { boot: Bootstrap & { cached: boolean }; reload: () => void; onLogout: () => void }
 
+/** Stimme für Ansagen: die deutschen Stimmen des Geräts. Antippen speichert und spielt einen Satz. */
+function VoicePicker({ disabled }: { disabled: boolean }) {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => germanVoices());
+  const [name, setName] = useState(voicePref.name);
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const refresh = () => setVoices(germanVoices());
+    window.speechSynthesis.addEventListener('voiceschanged', refresh);
+    refresh();
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', refresh);
+  }, []);
+  const pick = (n: string) => {
+    unlockAudio();
+    voicePref.set(n);
+    setName(n);
+    const v = voices.find((x) => x.name === n) ?? null;
+    speakWith(v, 'Pause, 1 Minute. Danach: Kettlebell Swings, 20 Wiederholungen');
+  };
+  return (
+    <div className="stack">
+      <div className="mono label">STIMME</div>
+      {voices.length === 0 && <p className="mono small dim">Keine deutsche Stimme gefunden. Auf dem iPhone unter Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen nachladen.</p>}
+      <div className="row-gap wrap">
+        <button className={`chip mono ${name === '' ? 'on' : ''}`} disabled={disabled} onClick={() => pick('')}>AUTOMATISCH</button>
+        {voices.map((v) => (
+          <button key={v.name + v.lang} className={`chip mono ${name === v.name ? 'on' : ''}`} disabled={disabled} onClick={() => pick(v.name)}>
+            {v.name.toUpperCase()}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Ton und Ansagen im Training, im Gerät gespeichert. „Probe“ spielt eine Ansage ab (entsperrt dabei die Sprache). */
 function AudioSection() {
   const [sound, setSound] = useState(audioPrefs.sound);
@@ -81,6 +115,7 @@ function AudioSection() {
           <span className="mono small dim">AM ENDE VON PAUSE UND SCHRITT</span></span>
         <button className={`btn btn-small ${sound ? 'btn-paper' : ''}`} aria-pressed={sound} onClick={() => toggle('sound', !sound)}>{sound ? 'AN' : 'AUS'}</button>
       </div>
+      <VoicePicker disabled={!voice} />
       <button className="link mono" onClick={probe} disabled={!voice}>▶ ANSAGE PROBEHÖREN</button>
       <p className="mono small dim">Nur mit Coach im Vordergrund und Display an. Musik wird während der Ansage leiser, wenn das iPhone das unterstützt.</p>
     </section>

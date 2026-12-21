@@ -40,13 +40,41 @@ export function unlockAudio() {
 }
 let spokeOnce = false;
 
+/** Gewählte Ansage-Stimme (Name aus dem Gerät), leer = automatisch. */
+export const voicePref = {
+  get name(): string { return localStorage.getItem('coach.voiceName') ?? ''; },
+  set(name: string) {
+    if (name) localStorage.setItem('coach.voiceName', name); else localStorage.removeItem('coach.voiceName');
+    voiceDe = null;
+  },
+};
+
+/** Deutsche Stimmen, die dieses Gerät anbietet (iOS: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen). */
+export function germanVoices(): SpeechSynthesisVoice[] {
+  if (!('speechSynthesis' in window)) return [];
+  return window.speechSynthesis.getVoices().filter((v) => v.lang.startsWith('de'));
+}
+
 let voiceDe: SpeechSynthesisVoice | null = null;
 function germanVoice(): SpeechSynthesisVoice | null {
   if (voiceDe) return voiceDe;
   const list = window.speechSynthesis.getVoices();
-  voiceDe = list.find((v) => v.lang === 'de-AT') ?? list.find((v) => v.lang === 'de-DE' && v.localService)
+  const picked = voicePref.name ? list.find((v) => v.name === voicePref.name) : undefined;
+  voiceDe = picked ?? list.find((v) => v.lang === 'de-AT') ?? list.find((v) => v.lang === 'de-DE' && v.localService)
     ?? list.find((v) => v.lang.startsWith('de')) ?? null;
   return voiceDe;
+}
+
+/** Probe-Satz mit einer bestimmten Stimme (Einstellungen). */
+export function speakWith(voice: SpeechSynthesisVoice | null, text: string) {
+  if (!('speechSynthesis' in window)) return;
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'de-DE';
+  if (voice) u.voice = voice;
+  u.rate = 1.05;
+  synth.speak(u);
 }
 
 /** Ansage sprechen. Zahlen des Countdowns unterbrechen eine laufende Ansage, damit sie pünktlich kommen. */
