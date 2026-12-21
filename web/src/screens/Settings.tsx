@@ -65,7 +65,7 @@ interface Props { boot: Bootstrap & { cached: boolean }; reload: () => void; onL
 /** Stimme für Ansagen: die deutschen Stimmen des Geräts. Antippen speichert und spielt einen Satz. */
 function VoicePicker({ disabled }: { disabled: boolean }) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => germanVoices());
-  const [name, setName] = useState(voicePref.name);
+  const [uri, setUri] = useState(voicePref.uri);
   useEffect(() => {
     if (!('speechSynthesis' in window)) return;
     const refresh = () => setVoices(germanVoices());
@@ -73,22 +73,29 @@ function VoicePicker({ disabled }: { disabled: boolean }) {
     refresh();
     return () => window.speechSynthesis.removeEventListener('voiceschanged', refresh);
   }, []);
-  const pick = (n: string) => {
+  const pick = (u: string) => {
     unlockAudio();
-    voicePref.set(n);
-    setName(n);
-    const v = voices.find((x) => x.name === n) ?? null;
+    voicePref.set(u);
+    setUri(u);
+    const v = voices.find((x) => x.voiceURI === u) ?? null;
     speakWith(v, 'Pause, 1 Minute. Danach: Kettlebell Swings, 20 Wiederholungen');
   };
+  // Gleiche Namen bekommen Zusatz: Sprache und Nummer, damit jede Stimme eigen ist.
+  const labels = new Map<string, string>();
+  for (const v of voices) {
+    const same = voices.filter((x) => x.name === v.name);
+    const lang = v.lang !== 'de-DE' ? ` · ${v.lang}` : '';
+    labels.set(v.voiceURI, `${v.name}${lang}${same.length > 1 ? ` ${same.indexOf(v) + 1}` : ''}`);
+  }
   return (
     <div className="stack">
       <div className="mono label">STIMME</div>
       {voices.length === 0 && <p className="mono small dim">Keine deutsche Stimme gefunden. Auf dem iPhone unter Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen nachladen.</p>}
       <div className="row-gap wrap">
-        <button className={`chip mono ${name === '' ? 'on' : ''}`} disabled={disabled} onClick={() => pick('')}>AUTOMATISCH</button>
+        <button className={`chip mono ${uri === '' ? 'on' : ''}`} disabled={disabled} onClick={() => pick('')}>AUTOMATISCH</button>
         {voices.map((v) => (
-          <button key={v.name + v.lang} className={`chip mono ${name === v.name ? 'on' : ''}`} disabled={disabled} onClick={() => pick(v.name)}>
-            {v.name.toUpperCase()}
+          <button key={v.voiceURI} className={`chip mono ${uri === v.voiceURI ? 'on' : ''}`} disabled={disabled} onClick={() => pick(v.voiceURI)}>
+            {(labels.get(v.voiceURI) ?? v.name).toUpperCase()}
           </button>
         ))}
       </div>

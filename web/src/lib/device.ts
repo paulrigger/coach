@@ -41,10 +41,11 @@ export function unlockAudio() {
 let spokeOnce = false;
 
 /** Gewählte Ansage-Stimme (Name aus dem Gerät), leer = automatisch. */
+/** Eindeutige Kennung der Stimme (voiceURI): gleiche Namen, z. B. zwei „Anna“, bleiben so unterscheidbar. */
 export const voicePref = {
-  get name(): string { return localStorage.getItem('coach.voiceName') ?? ''; },
-  set(name: string) {
-    if (name) localStorage.setItem('coach.voiceName', name); else localStorage.removeItem('coach.voiceName');
+  get uri(): string { return localStorage.getItem('coach.voiceUri') ?? ''; },
+  set(uri: string) {
+    if (uri) localStorage.setItem('coach.voiceUri', uri); else localStorage.removeItem('coach.voiceUri');
     voiceDe = null;
   },
 };
@@ -59,7 +60,7 @@ let voiceDe: SpeechSynthesisVoice | null = null;
 function germanVoice(): SpeechSynthesisVoice | null {
   if (voiceDe) return voiceDe;
   const list = window.speechSynthesis.getVoices();
-  const picked = voicePref.name ? list.find((v) => v.name === voicePref.name) : undefined;
+  const picked = voicePref.uri ? list.find((v) => v.voiceURI === voicePref.uri) : undefined;
   voiceDe = picked ?? list.find((v) => v.lang === 'de-AT') ?? list.find((v) => v.lang === 'de-DE' && v.localService)
     ?? list.find((v) => v.lang.startsWith('de')) ?? null;
   return voiceDe;
