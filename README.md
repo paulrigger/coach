@@ -106,6 +106,9 @@ Täglich per Cron, z. B. um 03:20:
 - Laufen: Gerät „Laufschuhe“ und eine Einheit „Laufen“ (`runs_on = garmin`, ohne Pace, Dauer oder Intervalle).
   Coach schlägt sie vor, wenn der Tag, die Laufschuhe und das Wetter passen. Die Dauer 45 min dient nur der Tageslicht-Regel.
   `running-v2` entfernt die früheren Läufe mit fester Pace (mit Verlauf: pausiert).
+- Rudern: nur Einheiten, die es in SmartRow exakt als Preset gibt oder die als einfache Zeitfahrt laufen.
+  `rowing-v2` ersetzt „Schwelle 4 × 4 min“ durch „5 × 2:00“ (Intermediate › 04) und „4 × 500 m“ durch „6 × 500 m“ (SR Favorites › 05).
+  Die Pyramide ist pausiert, bis ein passendes Preset feststeht. Alte Einheiten mit Verlauf bleiben pausiert erhalten.
 
 ### Screenshots
 

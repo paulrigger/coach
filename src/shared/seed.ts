@@ -182,19 +182,19 @@ export const SEED_ROWING: WorkoutSeed[] = [
     items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern gleichmäßig', duration_s: 2400, zone: 'Z2', note: '20–22 Schläge/min, Splits konstant halten' }],
   },
   {
-    name: 'Rudern Schwelle 4 × 4 min', category: 'rowing', runsOn: 'smartrow', hint: "Kein exaktes Preset. Am nächsten: Intermediate › 04 „02:00 on / 01:00 rest (x5)“. Exakt: im Workout Builder (Your Workouts) 4 × 4:00 mit 3:00 Pause anlegen.", format: 'guided', location: 'home', intensity: 'moderate', est: 30, status: 'active',
-    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 4 min zügig', duration_s: 240, sets: 4, rest_s: 180, zone: 'Z3', note: '22–24 Schläge/min, Splits gleichmäßig, Pause locker rudern' }],
+    name: 'Rudern 5 × 2:00', category: 'rowing', runsOn: 'smartrow', hint: "Exakt in SmartRow: Intermediate › 04 „02:00 on / 01:00 rest (x5)“.", format: 'guided', location: 'home', intensity: 'moderate', est: 20, status: 'active',
+    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 2:00 zügig', duration_s: 120, sets: 5, rest_s: 60, zone: 'Z4', note: '24–26 Schläge/min, Pause 1:00 locker rudern' }],
   },
   {
     name: 'Rudern Hoch Aerob 6 × 2:30', category: 'rowing', runsOn: 'smartrow', hint: "Exakt in SmartRow: Intermediate › 03 „02:30 / 01:00 min rest (x6)“.", format: 'guided', location: 'home', intensity: 'moderate', est: 30, status: 'active',
     items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 2:30 hart', duration_s: 150, sets: 6, rest_s: 60, zone: 'Z4', note: '24–26 Schläge/min, Pause 1:00 locker rudern' }],
   },
   {
-    name: 'Rudern 4 × 500 m', category: 'rowing', runsOn: 'smartrow', hint: "Kein exaktes Preset. Am nächsten: SR Favorites › 05 „500m / 01:00 rest (x6)“ (dort 1:00 Pause, hier 2:00).", format: 'guided', location: 'home', intensity: 'hard', est: 25, status: 'active',
-    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 500 m schnell', distance_m: 500, sets: 4, rest_s: 120, zone: 'Z4', note: 'Gleichmäßiger Split, letzte 100 m nicht überziehen' }],
+    name: 'Rudern 6 × 500 m', category: 'rowing', runsOn: 'smartrow', hint: "Exakt in SmartRow: SR Favorites › 05 „500m / 01:00 rest (x6)“.", format: 'guided', location: 'home', intensity: 'hard', est: 22, status: 'active',
+    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 500 m schnell', distance_m: 500, sets: 6, rest_s: 60, zone: 'Z4', note: 'Gleichmäßiger Split, letzte 100 m nicht überziehen' }],
   },
   {
-    name: 'Rudern Pyramide 1–4–1 min', category: 'rowing', runsOn: 'smartrow', hint: "Kein Preset in SmartRow (die Pyramiden dort sind Schlag-, Kalorien- oder Distanz-Pyramiden). Im Workout Builder anlegen: 1-2-3-4-3-2-1 min.", format: 'guided', location: 'home', intensity: 'hard', est: 35, status: 'active',
+    name: 'Rudern Pyramide 1–4–1 min', category: 'rowing', runsOn: 'smartrow', hint: "Kein Preset in SmartRow (die Pyramiden dort sind Schlag-, Kalorien- oder Distanz-Pyramiden). Pausiert, bis ein passendes Preset feststeht.", format: 'guided', location: 'home', intensity: 'hard', est: 35, status: 'paused',
     items: [
       { ex: 'Rudern (WaterRower)', label: 'Rudern 1 min', duration_s: 60, zone: 'Z4', rest_s: 60 },
       { ex: 'Rudern (WaterRower)', label: 'Rudern 2 min', duration_s: 120, zone: 'Z4', rest_s: 60 },
@@ -228,3 +228,7 @@ export const SEED_RUNNING = {
 
 /** Frühere Laufeinheiten mit fester Pace/Intervallen (running-v1). Werden durch den Garmin-Tagesvorschlag ersetzt. */
 export const RETIRED_RUNS = ['Lauf locker 30 min', 'Lauf Fahrtspiel 6 × 1 min'];
+
+/** Rudereinheiten ohne exaktes SmartRow-Preset (Grundidee: nichts im Builder anlegen). rowing-v2 ersetzt bzw. pausiert sie. */
+export const RETIRED_ROWING = ['Rudern Schwelle 4 × 4 min', 'Rudern 4 × 500 m'];
+export const PAUSED_ROWING = ['Rudern Pyramide 1–4–1 min'];

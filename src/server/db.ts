@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { RETIRED_RUNS, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
+import { PAUSED_ROWING, RETIRED_ROWING, RETIRED_RUNS, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
 
 export type Db = DatabaseSync;
 
@@ -12,6 +12,7 @@ export function openDb(path: string): Db {
   seedOnce(db, 'rowing-v1', SEED_ROWING);
   seedRunning(db);
   runningV2(db);
+  rowingV2(db);
   return db;
 }
 
@@ -272,6 +273,37 @@ function runningV2(db: Db) {
     for (const r of db.prepare('SELECT id, name FROM exercises').all() as { id: number; name: string }[]) exId.set(r.name, r.id);
     const have = new Set((db.prepare('SELECT name FROM workouts').all() as { name: string }[]).map((r) => r.name));
     insertWorkouts(db, SEED_RUNNING.workouts.filter((w) => !have.has(w.name)), exId, now);
+    db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, now);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+/** Grundidee: nur Rudereinheiten, die es in SmartRow exakt als Preset gibt. Ohne Preset: ersetzt durch das nächste Preset
+ *  (Schwelle → 5 × 2:00, 4 × 500 m → 6 × 500 m) oder pausiert (Pyramide). Alte mit Verlauf werden pausiert, sonst gelöscht. */
+function rowingV2(db: Db) {
+  const KEY = 'rowing-v2';
+  if (db.prepare('SELECT 1 FROM seed_marks WHERE key = ?').get(KEY)) return;
+  const now = new Date().toISOString();
+  db.exec('BEGIN');
+  try {
+    for (const name of RETIRED_ROWING) {
+      for (const w of db.prepare("SELECT id FROM workouts WHERE name = ? AND source = 'seed'").all(name) as { id: number }[]) {
+        const used = db.prepare('SELECT 1 FROM sessions WHERE workout_id = ? LIMIT 1').get(w.id);
+        if (used) db.prepare("UPDATE workouts SET status = 'paused' WHERE id = ?").run(w.id);
+        else db.prepare('DELETE FROM workouts WHERE id = ?').run(w.id);
+      }
+    }
+    const pyr = SEED_ROWING.find((w) => PAUSED_ROWING.includes(w.name));
+    for (const name of PAUSED_ROWING) {
+      db.prepare("UPDATE workouts SET status = 'paused', hint = ? WHERE name = ? AND source = 'seed'").run(pyr?.hint ?? null, name);
+    }
+    const exId = new Map<string, number>();
+    for (const r of db.prepare('SELECT id, name FROM exercises').all() as { id: number; name: string }[]) exId.set(r.name, r.id);
+    const have = new Set((db.prepare('SELECT name FROM workouts').all() as { name: string }[]).map((r) => r.name));
+    insertWorkouts(db, SEED_ROWING.filter((w) => !have.has(w.name) && !PAUSED_ROWING.includes(w.name)), exId, now);
     db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, now);
     db.exec('COMMIT');
   } catch (e) {

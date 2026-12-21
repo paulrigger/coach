@@ -190,3 +190,31 @@ test('equipment edit: location and portable change, bad values rejected', async 
   assert.equal((await put({ name: '  ' })).statusCode, 400);
   assert.equal((await put({ portable: 'ja' })).statusCode, 400);
 });
+
+test('rowing: only exact SmartRow presets are active; migration rowing-v2 replaces the rest', async () => {
+  const d2 = mkdtempSync(join(tmpdir(), 'coach-row-'));
+  const path = join(d2, 'r.db');
+  const db2 = openDb(path);
+  // Zustand wie auf dem Pi vor rowing-v2: alte Einheiten aktiv, neue fehlen, eine alte schon gerudert.
+  db2.exec("DELETE FROM seed_marks WHERE key = 'rowing-v2'");
+  db2.exec("DELETE FROM workouts WHERE name IN ('Rudern 5 × 2:00', 'Rudern 6 × 500 m')");
+  db2.exec("UPDATE workouts SET status = 'active' WHERE name = 'Rudern Pyramide 1–4–1 min'");
+  const now = new Date().toISOString();
+  const ins = db2.prepare("INSERT INTO workouts (name, category, format, location, intensity, est_minutes, status, source, created_at, runs_on) VALUES (?, 'rowing', 'guided', 'home', 'hard', 30, 'active', 'seed', ?, 'smartrow')");
+  const old = Number(ins.run('Rudern Schwelle 4 × 4 min', now).lastInsertRowid);
+  ins.run('Rudern 4 × 500 m', now);
+  db2.prepare("INSERT INTO sessions (uuid, workout_id, workout_snapshot, started_at) VALUES ('s-row', ?, '{}', ?)").run(old, now);
+  db2.close();
+  const db3 = openDb(path);
+  const rows = db3.prepare("SELECT name, status FROM workouts WHERE category = 'rowing' ORDER BY name").all() as any[];
+  db3.close();
+  rmSync(d2, { recursive: true, force: true });
+  const st = Object.fromEntries(rows.map((r) => [r.name, r.status]));
+  assert.equal(st['Rudern Schwelle 4 × 4 min'], 'paused'); // mit Verlauf: bleibt, pausiert
+  assert.equal(st['Rudern 4 × 500 m'], undefined); // ohne Verlauf: weg
+  assert.equal(st['Rudern Pyramide 1–4–1 min'], 'paused');
+  assert.equal(st['Rudern 5 × 2:00'], 'active');
+  assert.equal(st['Rudern 6 × 500 m'], 'active');
+  const active = rows.filter((r) => r.status === 'active').map((r) => r.name).sort();
+  assert.deepEqual(active, ['Rudern 5 × 2:00', 'Rudern 6 × 500 m', 'Rudern Grundlage 40 min', 'Rudern Hoch Aerob 6 × 2:30', 'Rudern locker 20 min']);
+});
