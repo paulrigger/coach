@@ -3,7 +3,7 @@ import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import type { Db } from './db.ts';
 import { registerAuth, type AuthConfig } from './auth.ts';
-import { lastEntries, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout } from './service.ts';
+import { lastEntries, listGarminOnly, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout } from './service.ts';
 import { refreshGarmin } from './garmin.ts';
 import { buildPayload, isBikeWorkout, mywhooshConfigured, uploadToMyWhoosh } from './mywhoosh.ts';
 import { getWeather } from './weather.ts';
@@ -155,6 +155,8 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   });
 
   app.get('/api/sessions', async () => listSessions(db));
+  // Verlauf: Garmin-Aktivitäten, die nicht über Coach liefen (z. B. Läufe, Ausfahrten, Studio direkt auf der Uhr).
+  app.get<{ Querystring: { days?: string } }>('/api/activities', async (req) => listGarminOnly(db, Math.min(365, Math.max(1, Number(req.query.days) || 60))));
 
   // MyWhoosh: Vorschau (sendet nichts) und Upload (nur auf Knopfdruck).
   const findWorkout = (id: number) => loadBootstrap(db).workouts.find((w) => w.id === id) ?? null;

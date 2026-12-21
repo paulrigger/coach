@@ -3,6 +3,7 @@ import { outdoorCheck, type WeatherNow } from '../shared/weather.ts';
 import { dailyLimit, isHardSession, reasonSentence, type DayInputs, type DayLimit } from '../shared/rules.ts';
 import { pickCards, type Card, type Candidate } from '../shared/pick.ts';
 import { carryKey, isOutdoor, usableEquipment, workoutFits } from '../shared/place.ts';
+import { activityLabel, garminStartMs, hoursSinceLastHard, rotationKey, type HardEvent } from '../shared/activity.ts';
 import type { Bootstrap, DayLocation, Equipment, Exercise, LoadFocus, SessionPayload, Workout, WorkoutItem } from '../shared/types.ts';
 
 const parseJson = <T>(s: string, fallback: T): T => { try { return JSON.parse(s) as T; } catch { return fallback; } };
@@ -140,10 +141,44 @@ function candidateOf(w: Workout, lastDone: Map<number, number>): Candidate {
   return { id: w.id, category: w.category, intensity: w.intensity, lastDoneMs: lastDone.get(w.id) ?? null };
 }
 
-function lastDoneMap(db: Db): Map<number, number> {
+/** Uhr-Aktivitäten ohne Coach-Training (nicht einer Session zugeordnet), neueste zuerst. */
+function garminOnly(db: Db, sinceMs: number) {
+  return (db.prepare(`SELECT id, type, name, start, duration_s, avg_hr, max_hr FROM garmin_activities
+      WHERE start IS NOT NULL AND id NOT IN (SELECT garmin_activity_id FROM sessions WHERE garmin_activity_id IS NOT NULL)`).all() as any[])
+    .map((a) => ({ ...a, startMs: garminStartMs(a.start) }))
+    .filter((a) => a.startMs >= sinceMs)
+    .sort((a, b) => b.startMs - a.startMs);
+}
+
+/** Verlauf: Uhr-Aktivitäten ohne Coach-Training der letzten `days` Tage. */
+export function listGarminOnly(db: Db, days = 60, now = new Date()) {
+  return garminOnly(db, now.getTime() - days * 86_400_000).map((a) => ({
+    id: a.id, type: a.type, label: activityLabel(a.type, a.name), name: a.name,
+    started_at: new Date(a.startMs).toISOString(), duration_s: a.duration_s, avg_hr: a.avg_hr,
+    hard: a.avg_hr != null && isHardSession({ rpe: null, avgHr: a.avg_hr }),
+  }));
+}
+
+export function lastDoneMap(db: Db): Map<number, number> {
   const m = new Map<number, number>();
   for (const r of db.prepare('SELECT workout_id, MAX(finished_at) AS t FROM sessions WHERE finished_at IS NOT NULL GROUP BY workout_id').all() as any[]) {
     m.set(r.workout_id, Date.parse(r.t));
+  }
+  // Uhr-Aktivitäten zählen für Laufen und Ausfahrten (Rennrad/Gravel/MTB) als „erledigt“. Alltags-„cycling“ nicht.
+  const targets = db.prepare(`SELECT DISTINCT w.id, w.runs_on, e.category FROM workouts w
+      LEFT JOIN workout_items i ON i.workout_id = w.id LEFT JOIN exercise_equipment ee ON ee.exercise_id = i.exercise_id
+      LEFT JOIN equipment e ON e.id = ee.equipment_id
+      WHERE w.deleted_at IS NULL AND w.runs_on IN ('garmin', 'free')`).all() as { id: number; runs_on: string; category: string | null }[];
+  const byKey = new Map<string, number[]>();
+  for (const t of targets) {
+    const k = t.runs_on === 'garmin' ? 'run' : t.category;
+    if (k) byKey.set(k, [...(byKey.get(k) ?? []), t.id]);
+  }
+  for (const a of garminOnly(db, 0)) {
+    const k = rotationKey(a.type);
+    if (!k) continue;
+    const end = a.startMs + (a.duration_s ?? 0) * 1000;
+    for (const id of byKey.get(k) ?? []) if (!m.has(id) || m.get(id)! < end) m.set(id, end);
   }
   return m;
 }
@@ -152,9 +187,13 @@ function lastDoneMap(db: Db): Map<number, number> {
 export function dayInputs(db: Db, now: Date): DayInputs {
   const g = db.prepare('SELECT * FROM garmin_daily ORDER BY date DESC LIMIT 1').get() as any;
   const garminAgeH = g ? (now.getTime() - Date.parse(g.fetched_at)) / 3600_000 : null;
-  const hard = db.prepare('SELECT finished_at, rpe FROM sessions WHERE finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 20').all() as any[];
-  const lastHard = hard.find((s) => isHardSession({ rpe: s.rpe }));
-  const lastHardHoursAgo = lastHard ? (now.getTime() - Date.parse(lastHard.finished_at)) / 3600_000 : null;
+  // Harte Einheit: Coach-Trainings (RPE, Ø-Puls der zugeordneten Garmin-Aktivität) und Uhr-Aktivitäten ohne Coach (Ø-Puls).
+  const since = now.getTime() - 7 * 86_400_000;
+  const coach = (db.prepare(`SELECT s.finished_at, s.rpe, g.avg_hr FROM sessions s LEFT JOIN garmin_activities g ON g.id = s.garmin_activity_id
+      WHERE s.finished_at IS NOT NULL ORDER BY s.finished_at DESC LIMIT 50`).all() as any[])
+    .map((s): HardEvent => ({ endMs: Date.parse(s.finished_at), rpe: s.rpe, avgHr: s.avg_hr ?? null }));
+  const watch = garminOnly(db, since).map((a): HardEvent => ({ endMs: a.startMs + (a.duration_s ?? 0) * 1000, rpe: null, avgHr: a.avg_hr ?? null }));
+  const lastHardHoursAgo = hoursSinceLastHard([...coach, ...watch], now.getTime());
   return {
     readiness: g?.readiness ?? null,
     sleepScore: g?.sleep_score ?? null,
@@ -191,7 +230,8 @@ export function syncSessions(db: Db, sessions: SessionPayload[]): { sessions: nu
 
 export function listSessions(db: Db, limit = 100) {
   return db.prepare(`SELECT s.uuid, s.workout_id, s.workout_snapshot, s.started_at, s.finished_at, s.rpe, s.rating, s.note,
-      (SELECT COUNT(*) FROM session_entries e WHERE e.session_id = s.id) AS entry_count
+      (SELECT COUNT(*) FROM session_entries e WHERE e.session_id = s.id) AS entry_count,
+      (SELECT avg_hr FROM garmin_activities g WHERE g.id = s.garmin_activity_id) AS avg_hr
     FROM sessions s ORDER BY s.started_at DESC LIMIT ?`).all(limit).map((r: any) => ({ ...r, workout_snapshot: parseJson(r.workout_snapshot, null) }));
 }
 

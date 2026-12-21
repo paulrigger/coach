@@ -6,6 +6,7 @@ import { kv } from './idb.ts';
 export class AuthError extends Error {}
 export class OfflineError extends Error {}
 
+export interface GarminActivity { id: string; type: string | null; label: string; name: string | null; started_at: string; duration_s: number | null; avg_hr: number | null; hard: boolean }
 export interface ImportCheck { ok: boolean; errors: string[]; warnings: string[]; summary?: { newExercises: string[]; workouts: string[]; plans: string[] } }
 export interface PlanView { id: number; name: string; valid_from: string | null; valid_to: string | null; status: string; workouts: { id: number; name: string; status: string }[] }
 
@@ -104,7 +105,8 @@ export const api = {
   setPlanStatus: (id: number, status: 'active' | 'paused') => call<{ ok: true }>('PUT', `/api/plans/${id}`, { status }),
 
   syncSessions: (sessions: SessionPayload[]) => call<{ sessions: number; entries: number }>('POST', '/api/sessions/sync', { sessions }),
-  listServerSessions: () => call<{ uuid: string; workout_snapshot: Workout; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null }[]>('GET', '/api/sessions'),
+  listServerSessions: () => call<{ uuid: string; workout_snapshot: Workout; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null; avg_hr?: number | null }[]>('GET', '/api/sessions'),
+  activities: (days = 60) => call<GarminActivity[]>('GET', `/api/activities?days=${days}`),
 
   saveEquipment: (id: number, body: Record<string, unknown>) => call<{ ok: true }>('PUT', `/api/equipment/${id}`, body),
   addEquipment: (body: { name: string; category?: string; location: string; weights_kg: number[] }) => call<{ id: number }>('POST', '/api/equipment', body),

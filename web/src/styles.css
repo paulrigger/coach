@@ -300,3 +300,7 @@ textarea { resize: vertical; }
 
 /* Detail: Löschen dezent, aber erkennbar */
 .danger-link { color: var(--status-warn); margin-top: 24px; align-self: flex-start; }
+
+/* Verlauf: Uhr-Aktivitäten ohne Coach */
+.hrow-tag { display: inline-block; margin-left: 8px; padding: 1px 5px; border: 1px solid currentColor; font-size: 10px; letter-spacing: 0.1em; }
+.hrow-garmin .hrow-title { color: var(--text-secondary); }

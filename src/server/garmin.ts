@@ -1,5 +1,7 @@
 import type { Db } from './db.ts';
 import { vienna } from './service.ts';
+import { garminStartMs } from '../shared/activity.ts';
+export { garminStartMs };
 import type { LoadFocus, LoadKey } from '../shared/types.ts';
 
 // Lesender Zugriff auf den bestehenden Garmin-MCP (läuft auf dem Pi, 127.0.0.1:8000).
@@ -141,16 +143,6 @@ export function toActivityRows(acts: unknown): ActivityRow[] {
       max_hr: num(a.max_hr_bpm),
       raw_json: JSON.stringify(a),
     }));
-}
-
-/** Garmin-Startzeit „2026-12-18 17:42:18“ ist Wiener Ortszeit → UTC-Millisekunden. */
-export function garminStartMs(s: string): number {
-  const asUtc = Date.parse(s.replace(' ', 'T') + 'Z');
-  const local = new Date(asUtc);
-  const wall = Date.parse(
-    new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna', year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(local).replace(' ', 'T') + 'Z');
-  return asUtc - (wall - asUtc);
 }
 
 /** Zuordnung: Einheit ↔ Garmin-Aktivität, wenn sich das Zeitfenster überschneidet (±15 min). Nächste Startzeit gewinnt. */

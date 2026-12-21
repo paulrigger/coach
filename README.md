@@ -186,6 +186,16 @@ Morgenjob: nicht nötig, der 30-min-Abruf deckt den Morgen ab.
   Mobility Schulter; neuer Inhalt, Status bleibt) oder entfernt (Hyrox kurz zuhause, Mobility Abend; mit Verlauf pausiert).
   Neue Übungen: Glute Bridge, Ausfallschritt mit Rotation, 90/90 Hüftrotation, Kindhaltung, BWS-Rotation, Wandengel, Band Dislocates.
 
+## Garmin-Aktivitäten ohne Coach
+
+- Abruf wie bisher (alle 30 min, letzte 3 Tage) in `garmin_activities`; Coach-Trainings werden per Zeitüberlappung zugeordnet.
+- **Verlauf:** Uhr-Aktivitäten ohne Coach-Training mit Tag „GARMIN“, Typ, Garmin-Name, Dauer, Ø-Puls (`GET /api/activities`).
+  Coach-Trainings zeigen den Ø-Puls ihrer Garmin-Aktivität. „HART“ = RPE ≥ 8 oder Ø-Puls ≥ 150.
+- **Regel „letzte harte Einheit“** (`hoursSinceLastHard`, `src/shared/activity.ts`): Coach-Trainings (RPE, Puls der zugeordneten Aktivität)
+  und Uhr-Aktivitäten der letzten 7 Tage (Ø-Puls).
+- **Rotation:** Uhr-Lauf (`running`, `trail_running`, `treadmill_running`) zählt für „Laufen“, `road_biking` für „Ausfahrt Rennrad“,
+  `gravel_cycling` für Gravel, `mountain_biking` für MTB. Allgemeines `cycling` (Alltagsfahrten) zählt bewusst nicht.
+
 ## Workouts löschen
 
 - Detailansicht → „TRAINING LÖSCHEN“ (mit Rückfrage). `DELETE /api/workouts/:id`. Kein MCP-Werkzeug dafür.
