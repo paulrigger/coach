@@ -6,7 +6,12 @@ let ctx: AudioContext | null = null;
 export const audioPrefs = {
   get sound() { return localStorage.getItem('coach.sound') !== '0'; },
   get voice() { return localStorage.getItem('coach.voice') !== '0'; },
-  set(key: 'sound' | 'voice', on: boolean) { localStorage.setItem(`coach.${key}`, on ? '1' : '0'); },
+  /** Stumm-Knopf im Training: schaltet Ansagen und Signalton gemeinsam ab, Einstellungen bleiben unverändert. */
+  get muted() { return localStorage.getItem('coach.mute') === '1'; },
+  set(key: 'sound' | 'voice' | 'mute', on: boolean) {
+    localStorage.setItem(`coach.${key}`, on ? '1' : '0');
+    if (key === 'mute' && on && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  },
 };
 
 export function unlockAudio() {
@@ -36,7 +41,7 @@ function germanVoice(): SpeechSynthesisVoice | null {
 
 /** Ansage sprechen. Zahlen des Countdowns unterbrechen eine laufende Ansage, damit sie pünktlich kommen. */
 export function speak(text: string, interrupt = false) {
-  if (!audioPrefs.voice || !('speechSynthesis' in window) || !text) return;
+  if (!audioPrefs.voice || audioPrefs.muted || !('speechSynthesis' in window) || !text) return;
   const synth = window.speechSynthesis;
   if (interrupt && (synth.speaking || synth.pending)) synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
@@ -48,7 +53,7 @@ export function speak(text: string, interrupt = false) {
 }
 
 export function beep(times = 1) {
-  if (!ctx || !audioPrefs.sound) return;
+  if (!ctx || !audioPrefs.sound || audioPrefs.muted) return;
   for (let i = 0; i < times; i++) {
     const t = ctx.currentTime + i * 0.3;
     const o = ctx.createOscillator();

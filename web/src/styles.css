@@ -284,3 +284,8 @@ textarea { resize: vertical; }
 .transfer-list { display: grid; gap: 4px; padding-left: 0; }
 .transfer-list li { list-style: none; }
 .transfer .row-gap .btn { flex: 1; min-width: 110px; }
+
+/* Training: Stumm-Knopf in der Kopfzeile */
+.run-head-right { display: flex; align-items: center; gap: 8px; }
+.mute-btn { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-right: -12px; color: var(--text-primary); }
+.mute-btn.on { color: var(--status-warn); }

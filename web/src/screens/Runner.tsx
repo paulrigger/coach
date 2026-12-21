@@ -3,7 +3,7 @@ import type { Bootstrap, Exercise, Workout } from '../../../src/shared/types.ts'
 import { flatSteps, guidedSteps, roundSteps, targetText, type Step } from '../../../src/shared/format.ts';
 import { addEntry, discardRec, finishRec, flushSync, lastEntriesFor, saveRec, type SessionRecord, type Progress } from '../lib/sessions.ts';
 import { sessions as store } from '../lib/idb.ts';
-import { beep, keepAwake, speak, unlockAudio } from '../lib/device.ts';
+import { audioPrefs, beep, keepAwake, speak, unlockAudio } from '../lib/device.ts';
 import { cuesFor, currentPhase, dueCues } from '../../../src/shared/voice.ts';
 import { clock, CAT_LABEL, FORMAT_LABEL, INTENSITY_LABEL } from '../lib/util.ts';
 import { CueSheet } from './CueSheet.tsx';
@@ -62,6 +62,8 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
   const [now, setNow] = useState(() => Date.now());
   const [cueEx, setCueEx] = useState<Exercise | { name: string; cues: string[]; common_mistakes: string[]; video_url: string | null } | null>(null);
   const [kbOpen, setKbOpen] = useState(false);
+  const [muted, setMuted] = useState(audioPrefs.muted);
+  const toggleMute = () => { audioPrefs.set('mute', !muted); setMuted(!muted); };
   const [finishOpen, setFinishOpen] = useState(false);
   const [lastEntries, setLastEntries] = useState<Awaited<ReturnType<typeof lastEntriesFor>>>([]);
   const names = useMemo(() => nameMap(boot), [boot]);
@@ -280,7 +282,16 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
     <div className="screen runner">
       <header className="run-head">
         <button className="link mono" onClick={onExit} aria-label="Zurück zu Heute">← HEUTE</button>
-        <span className="mono dim">{clock(elapsed)}</span>
+        <span className="run-head-right">
+          <span className="mono dim">{clock(elapsed)}</span>
+          <button className={`mute-btn ${muted ? 'on' : ''}`} onClick={toggleMute} aria-pressed={muted}
+            aria-label={muted ? 'Ton an' : 'Stumm'} title={muted ? 'Ton an' : 'Stumm'}>
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="square">
+              <path d="M4 9h4l5-4v14l-5-4H4z" />
+              {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <><path d="M16 9a4 4 0 0 1 0 6" /><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11" /></>}
+            </svg>
+          </button>
+        </span>
       </header>
       <div className="run-title">
         <div className="mono label">
