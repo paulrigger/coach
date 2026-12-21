@@ -196,6 +196,10 @@ Morgenjob: nicht nötig, der 30-min-Abruf deckt den Morgen ab.
 - **Rotation:** Uhr-Lauf (`running`, `trail_running`, `treadmill_running`) zählt für „Laufen“, `road_biking` für „Ausfahrt Rennrad“,
   `gravel_cycling` für Gravel, `mountain_biking` für MTB. Allgemeines `cycling` (Alltagsfahrten) zählt bewusst nicht.
 
+- **Monatskalender** oben im Verlauf: je Tag kleine Quadrate in der Farbe der Trainingsart (Coach: Kategorie des Workouts;
+  Uhr: `activityCategory` – Laufen/Rad = Cardio, Indoor-Rudern = Rudern, „Fitness Training“ = Kraft), Legende darunter,
+  Tag antippen filtert die Liste. Rudern hat die Farbe `--accent-rowing`.
+
 ## Workouts löschen
 
 - Detailansicht → „TRAINING LÖSCHEN“ (mit Rückfrage). `DELETE /api/workouts/:id`. Kein MCP-Werkzeug dafür.

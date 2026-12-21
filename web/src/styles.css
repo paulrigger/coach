@@ -16,6 +16,7 @@
   --accent-mobility: #4A8B5C;
   --accent-strength: #9AA5B1;
   --accent-bodyweight: #C4A24B;
+  --accent-rowing: #4F7CC2;
   --status-warn: #D96B27;
   --status-error: #D64032;
   --font-display: 'Archivo', 'Helvetica Neue', Helvetica, sans-serif;
@@ -304,3 +305,24 @@ textarea { resize: vertical; }
 /* Verlauf: Uhr-Aktivitäten ohne Coach */
 .hrow-tag { display: inline-block; margin-left: 8px; padding: 1px 5px; border: 1px solid currentColor; font-size: 10px; letter-spacing: 0.1em; }
 .hrow-garmin .hrow-title { color: var(--text-secondary); }
+
+/* Verlauf: Monatskalender */
+.cal { padding: 12px 16px 8px; border-bottom: 1px solid var(--border-hairline); }
+.cal-head { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.cal-head .link { font-size: 24px; min-width: 44px; justify-content: center; }
+.cal-title { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cal-wd { text-align: center; font-size: 11px; color: var(--text-secondary); padding: 4px 0; letter-spacing: 0.08em; }
+.cal-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-height: 48px; padding-top: 6px;
+  border: 1px solid transparent; color: var(--text-secondary); font-size: 13px; }
+.cal-day.has { color: var(--text-primary); }
+.cal-day.today { border-color: var(--border-strong); }
+.cal-day.sel { background: var(--bg-paper); color: var(--text-on-paper); }
+.cal-day.future { opacity: 0.35; }
+.cal-day:disabled { cursor: default; }
+.cal-dots { display: flex; gap: 3px; min-height: 7px; align-items: center; }
+.cal-dot { display: inline-block; width: 7px; height: 7px; }
+.cal-more { font-size: 10px; line-height: 7px; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-top: 10px; color: var(--text-secondary); }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.hist-head { display: flex; justify-content: space-between; align-items: center; }

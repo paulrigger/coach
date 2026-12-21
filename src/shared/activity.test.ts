@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activityLabel, garminStartMs, hoursSinceLastHard, rotationKey } from './activity.ts';
+import { activityCategory, activityLabel, garminStartMs, hoursSinceLastHard, monthGrid, rotationKey, viennaDay } from './activity.ts';
 import { RULES } from './rules.ts';
 
 test('Garmin start time is Vienna local time (winter and summer)', () => {
@@ -36,4 +36,21 @@ test('last hard: by RPE or by average heart rate, newest wins, future ignored', 
   assert.equal(hoursSinceLastHard(events, now), 10);
   assert.equal(hoursSinceLastHard(events.slice(2), now), null);
   assert.equal(hoursSinceLastHard([{ endMs: h(5), rpe: null, avgHr: 170 }], now, { ...RULES, hardHrAvg: null }), null);
+});
+
+test('categories for watch activities', () => {
+  assert.equal(activityCategory('road_biking'), 'cardio');
+  assert.equal(activityCategory('running'), 'cardio');
+  assert.equal(activityCategory('indoor_rowing'), 'rowing');
+  assert.equal(activityCategory('other'), 'strength');
+  assert.equal(activityCategory(null), 'cardio');
+});
+
+test('calendar: Vienna day, month grid starts on Monday', () => {
+  assert.equal(viennaDay('2026-12-20T23:30:00Z'), '2026-12-21');
+  const dec = monthGrid(2026, 12); // 1.12.2026 ist ein Dienstag
+  assert.deepEqual(dec[0], [null, '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+  assert.equal(dec.flat().filter(Boolean).length, 31);
+  assert.ok(dec.every((w) => w.length === 7));
+  assert.equal(monthGrid(2027, 2).flat().filter(Boolean).length, 28);
 });

@@ -44,3 +44,30 @@ export function hoursSinceLastHard(events: HardEvent[], nowMs: number, rules = R
   }
   return best;
 }
+
+/** Kategorie einer Uhr-Aktivität für Farbe und Legende (Kalender im Verlauf). */
+export function activityCategory(type: string | null): 'cardio' | 'rowing' | 'strength' | 'mobility' {
+  switch (type) {
+    case 'indoor_rowing': case 'rowing': return 'rowing';
+    case 'other': case 'strength_training': return 'strength';
+    case 'yoga': case 'pilates': case 'breathwork': return 'mobility';
+    default: return 'cardio';
+  }
+}
+
+/** Kalendertag in Wiener Zeit: „2026-12-21“. */
+export const viennaDay = (iso: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+
+/** Monatsraster ab Montag: Wochen mit Tagen („2026-12-01“) bzw. null für Leerfelder. */
+export function monthGrid(year: number, month: number): (string | null)[][] {
+  const first = new Date(Date.UTC(year, month - 1, 1));
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const lead = (first.getUTCDay() + 6) % 7; // Montag = 0
+  const cells: (string | null)[] = [...Array(lead).fill(null)];
+  for (let d = 1; d <= days; d++) cells.push(`${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+  while (cells.length % 7) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
