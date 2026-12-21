@@ -123,7 +123,7 @@ let session: Session | null = null;
 
 /** Nur Radeinheiten (Kickr, Gravel, MTB) gehen an MyWhoosh – Rudern & Co. nicht, auch wenn sie Zonen tragen. */
 export const isBikeWorkout = (w: Workout, bikeIds: Set<number>) =>
-  w.category === 'cardio' && w.equipment_ids.some((id) => bikeIds.has(id));
+  w.category === 'cardio' && w.runs_on !== 'free' && w.runs_on !== 'garmin' && w.equipment_ids.some((id) => bikeIds.has(id));
 
 export const mywhooshConfigured = () => !!process.env.MYWHOOSH_USERNAME && !!process.env.MYWHOOSH_PASSWORD;
 

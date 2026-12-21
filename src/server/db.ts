@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { PAUSED_ROWING, RETIRED_ROWING, RETIRED_RUNS, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
+import { PAUSED_ROWING, RETIRED_RIDES, RETIRED_ROWING, RETIRED_RUNS, SEED_RIDES, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
 
 export type Db = DatabaseSync;
 
@@ -13,6 +13,7 @@ export function openDb(path: string): Db {
   seedRunning(db);
   runningV2(db);
   rowingV2(db);
+  ridesV1(db);
   // Tageslicht-Puffer für den Garmin-Lauf: mindestens 60 min (Garmin kann länger vorschlagen). Idempotent, läuft bei jedem Start.
   db.prepare("UPDATE workouts SET est_minutes = 60 WHERE name = 'Laufen' AND runs_on = 'garmin' AND source = 'seed' AND est_minutes < 60").run();
   return db;
@@ -275,6 +276,47 @@ function runningV2(db: Db) {
     for (const r of db.prepare('SELECT id, name FROM exercises').all() as { id: number; name: string }[]) exId.set(r.name, r.id);
     const have = new Set((db.prepare('SELECT name FROM workouts').all() as { name: string }[]).map((r) => r.name));
     insertWorkouts(db, SEED_RUNNING.workouts.filter((w) => !have.has(w.name)), exId, now);
+    db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, now);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+/** Ausfahrten ohne Vorgaben je Rad. Ein vorhandenes Gerät mit „Rennrad“ im Namen wird übernommen (Art custom → road),
+ *  sonst angelegt. Gravel/MTB über ihre Art. Die alte Gravel-Einheit mit Vorgabe geht (mit Verlauf: pausiert). */
+function ridesV1(db: Db) {
+  const KEY = 'rides-v1';
+  if (db.prepare('SELECT 1 FROM seed_marks WHERE key = ?').get(KEY)) return;
+  const now = new Date().toISOString();
+  db.exec('BEGIN');
+  try {
+    let road = db.prepare("SELECT id, category FROM equipment WHERE category = 'road' OR lower(name) LIKE '%rennrad%' ORDER BY (category = 'road') DESC, id LIMIT 1").get() as { id: number; category: string } | undefined;
+    if (road && road.category === 'custom') db.prepare("UPDATE equipment SET category = 'road' WHERE id = ?").run(road.id);
+    if (!road) {
+      const r = db.prepare("INSERT OR IGNORE INTO equipment (name, category, location, weights_kg, active) VALUES ('Rennrad', 'road', 'home', '[]', 1)").run();
+      road = { id: Number(r.lastInsertRowid), category: 'road' };
+    }
+    const bikeId = (cat: string) => cat === 'road' ? road!.id
+      : (db.prepare('SELECT id FROM equipment WHERE category = ? ORDER BY id LIMIT 1').get(cat) as { id: number } | undefined)?.id;
+    for (const name of RETIRED_RIDES) {
+      for (const w of db.prepare("SELECT id FROM workouts WHERE name = ? AND source = 'seed'").all(name) as { id: number }[]) {
+        const used = db.prepare('SELECT 1 FROM sessions WHERE workout_id = ? LIMIT 1').get(w.id);
+        if (used) db.prepare("UPDATE workouts SET status = 'paused' WHERE id = ?").run(w.id);
+        else db.prepare('DELETE FROM workouts WHERE id = ?').run(w.id);
+      }
+    }
+    const insEx = db.prepare("INSERT OR IGNORE INTO exercises (name, location, is_unilateral, cues, common_mistakes, summary) VALUES (?, 'both', 0, '[]', '[]', ?)");
+    const have = new Set((db.prepare('SELECT name FROM workouts').all() as { name: string }[]).map((r) => r.name));
+    for (const r of SEED_RIDES) {
+      const eq = bikeId(r.bike);
+      if (eq === undefined) continue; // Rad gibt es nicht: keine Ausfahrt
+      insEx.run(r.exercise, 'Ausfahrt ohne Vorgaben, Länge nach Lust und Tageslicht.');
+      const exId = (db.prepare('SELECT id FROM exercises WHERE name = ?').get(r.exercise) as { id: number }).id;
+      db.prepare('INSERT OR IGNORE INTO exercise_equipment (exercise_id, equipment_id) VALUES (?, ?)').run(exId, eq);
+      if (!have.has(r.workout.name)) insertWorkouts(db, [r.workout], new Map([[r.exercise, exId]]), now);
+    }
     db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, now);
     db.exec('COMMIT');
   } catch (e) {

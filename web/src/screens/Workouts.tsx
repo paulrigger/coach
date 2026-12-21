@@ -132,7 +132,7 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
       <button className="link mono" onClick={onBack}>← ZURÜCK</button>
       <div className="mono label">{CAT_LABEL[w.category]} · {FORMAT_LABEL[w.format]}</div>
       <h1 className="display huge">{w.name}</h1>
-      <p className="mono small">{w.runs_on === 'garmin' ? 'PACE UND DAUER: GARMIN' : `${INTENSITY_BARS[w.intensity]} ${INTENSITY_LABEL[w.intensity]} · ${w.est_minutes} MIN`}
+      <p className="mono small">{w.runs_on === 'garmin' ? 'PACE UND DAUER: GARMIN' : w.runs_on === 'free' ? 'AUSFAHRT · OHNE VORGABEN' : `${INTENSITY_BARS[w.intensity]} ${INTENSITY_LABEL[w.intensity]} · ${w.est_minutes} MIN`}
       </p>
       {(w.rounds || w.rest_between_rounds_s) && (
         <p className="rounds mono">
@@ -169,8 +169,8 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
         ))}
       </ol>
       <button className="btn btn-paper btn-xl" onClick={start} disabled={w.items.length === 0}>TRAINING STARTEN →</button>
-      {w.category === 'cardio' && w.runs_on !== 'garmin'
-        && w.equipment_ids.some((id) => ['bike', 'gravel', 'mtb'].includes(boot.equipment.find((e) => e.id === id)?.category ?? '')) && (
+      {w.category === 'cardio' && w.runs_on !== 'garmin' && w.runs_on !== 'free'
+        && w.equipment_ids.some((id) => boot.equipment.find((e) => e.id === id)?.category === 'bike') && (
         <>
           <button className="btn btn-ghost" onClick={sendMyWhoosh} disabled={mwBusy || w.items.length === 0}>AN MYWHOOSH SENDEN</button>
           {mwMsg && <p className="mono small">{mwMsg}</p>}

@@ -107,6 +107,11 @@ Täglich per Cron, z. B. um 03:20:
 - Laufen: Gerät „Laufschuhe“ und eine Einheit „Laufen“ (`runs_on = garmin`, ohne Pace, Dauer oder Intervalle).
   Coach schlägt sie vor, wenn der Tag, die Laufschuhe und das Wetter passen. Die Dauer 60 min dient nur der Tageslicht-Regel: Der Lauf wird nur vorgeschlagen, wenn 60 min + 30 min Puffer vor Sonnenuntergang bleiben.
   `running-v2` entfernt die früheren Läufe mit fester Pace (mit Verlauf: pausiert).
+- Ausfahrten: „Ausfahrt Rennrad/Gravel/MTB“ (`runs_on = free`, Tag „OHNE VORGABEN“): keine Watt, keine Zone, keine Dauer.
+  Coach schlägt sie nur vor, wenn Tag, Rad und Wetter passen; die Kachel zeigt „LICHT BIS“ (Sonnenuntergang − 30 min).
+  Die Dauer (Rennrad 90, sonst 60 min) gilt nur für die Tageslicht-Regel. `rides-v1` übernimmt ein vorhandenes Gerät mit „Rennrad“ im Namen
+  (Art `custom` → `road`) und entfernt „Gravel locker unterwegs“. MyWhoosh nur für Workouts am Indoor-Rad (Art `bike`).
+- Geräte haben eine Art (`EQUIPMENT_CATEGORIES`), einstellbar im Editor und beim Anlegen.
 - Rudern: nur Einheiten, die es in SmartRow exakt als Preset gibt oder die als einfache Zeitfahrt laufen.
   `rowing-v2` ersetzt „Schwelle 4 × 4 min“ durch „5 × 2:00“ (Intermediate › 04) und „4 × 500 m“ durch „6 × 500 m“ (SR Favorites › 05).
   Die Pyramide ist pausiert, bis ein passendes Preset feststeht. Alte Einheiten mit Verlauf bleiben pausiert erhalten.

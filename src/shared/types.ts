@@ -8,8 +8,15 @@ export type WorkoutLocation = 'gym' | 'home' | 'away' | 'any';
 export type EquipmentLocation = 'gym' | 'home' | 'away';
 export type WorkoutStatus = 'draft' | 'active' | 'paused';
 export type Source = 'seed' | 'manual' | 'claude';
-/** Wo das Training läuft: auf der Garmin-Uhr (Tagesvorschlag), in SmartRow, in MyWhoosh – oder null = in Coach selbst. */
-export type RunsOn = 'garmin' | 'smartrow' | 'mywhoosh';
+/** Wo das Training läuft: Garmin-Uhr (Tagesvorschlag), SmartRow, MyWhoosh, frei (Ausfahrt ohne Vorgaben) – oder null = in Coach selbst. */
+export type RunsOn = 'garmin' | 'smartrow' | 'mywhoosh' | 'free';
+
+/** Gerätearten. Die Art entscheidet z. B., ob ein Gerät mitnehmbar ist (Auto) und ob es ein Indoor-Rad für MyWhoosh ist. */
+export const EQUIPMENT_CATEGORIES = {
+  kettlebell: 'Kettlebell', bands: 'Bänder', rings: 'Ringe', bar: 'Stange', rower: 'Rudergerät',
+  bike: 'Indoor-Rad', road: 'Rennrad', gravel: 'Gravel', mtb: 'MTB', shoes: 'Laufschuhe', gym: 'Studio', custom: 'Sonstiges',
+} as const;
+export type EquipmentCategory = keyof typeof EQUIPMENT_CATEGORIES;
 
 export interface Equipment {
   id: number;

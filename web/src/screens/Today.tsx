@@ -121,6 +121,22 @@ function WeatherPanel({ wx }: { wx: WeatherInfo }) {
   );
 }
 
+/** Bis wann es für Draußen hell genug ist: Sonnenuntergang minus Puffer (wie in der Draußen-Regel). */
+function lightUntil(wx: WeatherInfo | null): string | null {
+  if (!wx?.data) return null;
+  const t = wx.data.sunsetMs - 30 * 60_000;
+  return new Date(t).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' });
+}
+
+/** Meta-Zeile einer Kachel. Garmin-Lauf und Ausfahrt ohne Dauer und Intensität (die gibt Coach nicht vor). */
+function metaText(w: Workout, wx: WeatherInfo | null, withCat = true): string {
+  const light = w.location === 'away' ? lightUntil(wx) : null;
+  const base = w.runs_on === 'garmin' ? `${withCat ? `${CAT_LABEL[w.category]} · ` : ''}PACE UND DAUER: GARMIN`
+    : w.runs_on === 'free' ? 'AUSFAHRT'
+    : `${CAT_LABEL[w.category]} · ${FORMAT_LABEL[w.format]} · ${w.est_minutes} MIN · ${INTENSITY_BARS[w.intensity]} ${INTENSITY_LABEL[w.intensity]}`;
+  return light ? `${base} · LICHT BIS ${light}` : base;
+}
+
 const LOC_LABEL: Record<DayLocation, string> = { home: 'ZUHAUSE', away: 'UNTERWEGS', studio: 'STUDIO' };
 
 /** Ort umschalten. Unter dem Umschalter steht, woher der Ort kommt (Heimnetz erkannt oder von Hand). */
@@ -254,8 +270,8 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
           <span className="display hero-title">{highlight.workout!.name}</span>
           {highlight.workout!.runs_on && <span className="mono runs-on">{RUNS_ON_LABEL[highlight.workout!.runs_on]}</span>}
           <span className="hero-foot mono">
-            {highlight.workout!.runs_on === 'garmin' ? (
-              <span>PACE UND DAUER: GARMIN</span>
+            {highlight.workout!.runs_on === 'garmin' || highlight.workout!.runs_on === 'free' ? (
+              <span>{metaText(highlight.workout!, wx, false)}</span>
             ) : (<>
               <span>{INTENSITY_BARS[highlight.workout!.intensity]} {INTENSITY_LABEL[highlight.workout!.intensity]}</span>
               <span>{CAT_LABEL[highlight.workout!.category]} · {highlight.workout!.est_minutes} MIN</span>
@@ -277,9 +293,7 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
                 <span className="display alt-title">{w.name}</span>
                 {w.runs_on && <span className="mono runs-on">{RUNS_ON_LABEL[w.runs_on]}</span>}
                 <span className="mono small dim">
-                  {w.runs_on === 'garmin'
-                    ? `${CAT_LABEL[w.category]} · PACE UND DAUER: GARMIN`
-                    : `${CAT_LABEL[w.category]} · ${FORMAT_LABEL[w.format]} · ${w.est_minutes} MIN · ${INTENSITY_BARS[w.intensity]} ${INTENSITY_LABEL[w.intensity]}`}
+                  {metaText(w, wx)}
                 </span>
                 <span className="mono small dim">{w.equipment_ids.map(equipmentName).filter(Boolean).join(' · ') || 'EIGENGEWICHT'}</span>
               </span>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Bootstrap, Equipment } from '../../../src/shared/types.ts';
+import { EQUIPMENT_CATEGORIES, type Bootstrap, type Equipment, type EquipmentCategory } from '../../../src/shared/types.ts';
 import { api, type GeoResult, type WeatherPlace } from '../lib/api.ts';
 import { autoPortable, isPortable } from '../../../src/shared/place.ts';
 
@@ -65,22 +65,28 @@ const LOC_TEXT = { home: 'ZUHAUSE', gym: 'STUDIO', away: 'UNTERWEGS' } as const;
 /** Gerät bearbeiten: Name, Standort, mitnehmbar, Gewichte. Speichern schickt alles auf einmal. */
 function EquipmentEditor({ e, onSave, onCancel, disabled }: {
   e: Equipment; disabled: boolean;
-  onSave: (body: { name: string; location: Equipment['location']; portable: boolean | null; weights_kg: number[] }) => void;
+  onSave: (body: { name: string; category: string; location: Equipment['location']; portable: boolean | null; weights_kg: number[] }) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(e.name);
+  const [cat, setCat] = useState<string>(e.category in EQUIPMENT_CATEGORIES ? e.category : 'custom');
   const [loc, setLoc] = useState<Equipment['location']>(e.location);
   const [portable, setPortable] = useState<'auto' | 'yes' | 'no'>(e.portable === null ? 'auto' : e.portable ? 'yes' : 'no');
   const [kg, setKg] = useState(e.weights_kg.join(', '));
-  const auto = autoPortable({ category: e.category, location: loc });
+  const auto = autoPortable({ category: cat, location: loc });
   const save = (ev: React.FormEvent) => {
     ev.preventDefault();
     const weights = kg.split(',').map((x) => Number(x.trim().replace(',', '.'))).filter((x) => x > 0);
-    onSave({ name: name.trim(), location: loc, portable: portable === 'auto' ? null : portable === 'yes', weights_kg: weights });
+    onSave({ name: name.trim(), category: cat, location: loc, portable: portable === 'auto' ? null : portable === 'yes', weights_kg: weights });
   };
   return (
     <form className="eedit stack" onSubmit={save}>
       <label className="mono label">NAME<input value={name} onChange={(ev) => setName(ev.target.value)} required /></label>
+      <label className="mono label">ART
+        <select value={cat} onChange={(ev) => setCat(ev.target.value)}>
+          {(Object.keys(EQUIPMENT_CATEGORIES) as EquipmentCategory[]).map((k) => <option key={k} value={k}>{EQUIPMENT_CATEGORIES[k]}</option>)}
+        </select>
+      </label>
       <div className="mono label">STANDORT</div>
       <div className="seg" role="group" aria-label="Standort">
         {(['home', 'away', 'gym'] as const).map((l) => (
@@ -108,6 +114,7 @@ export function Settings({ boot, reload, onLogout }: Props) {
   const [err, setErr] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [newLoc, setNewLoc] = useState<'home' | 'gym' | 'away'>('home');
+  const [newCat, setNewCat] = useState<EquipmentCategory>('custom');
   const [newKg, setNewKg] = useState('');
   const [editId, setEditId] = useState<number | null>(null);
   const offline = boot.cached;
@@ -123,7 +130,7 @@ export function Settings({ boot, reload, onLogout }: Props) {
   const add = async (ev: React.FormEvent) => {
     ev.preventDefault();
     const weights = newKg.split(',').map((x) => Number(x.trim())).filter((x) => x > 0);
-    await run(() => api.addEquipment({ name: newName.trim(), location: newLoc, weights_kg: weights }));
+    await run(() => api.addEquipment({ name: newName.trim(), category: newCat, location: newLoc, weights_kg: weights }));
     setNewName('');
     setNewKg('');
   };
@@ -141,7 +148,7 @@ export function Settings({ boot, reload, onLogout }: Props) {
           <div className="erow">
             <button className="erow-name" onClick={() => setEditId(editId === e.id ? null : e.id)} aria-expanded={editId === e.id} disabled={offline}>
               <span className="display">{e.name}</span>
-              <span className="mono small dim">{LOC_TEXT[e.location]}
+              <span className="mono small dim">{e.category === 'gym' ? '' : `${(EQUIPMENT_CATEGORIES[e.category as EquipmentCategory] ?? e.category).toUpperCase()} · `}{LOC_TEXT[e.location]}
                 {e.weights_kg.length ? ` · ${e.weights_kg.join('/')} KG` : ''}{isPortable(e) ? ' · MOBIL' : ''}</span>
             </button>
             <button className={`btn btn-small ${e.active ? 'btn-paper' : ''}`} onClick={() => run(() => api.saveEquipment(e.id, { active: !e.active }))}
@@ -157,7 +164,10 @@ export function Settings({ boot, reload, onLogout }: Props) {
       <form className="stack pad" onSubmit={add}>
         <div className="mono label">NEUES GERÄT</div>
         <input placeholder="Name" value={newName} onChange={(e) => setNewName(e.target.value)} required />
-        <select value={newLoc} onChange={(e) => setNewLoc(e.target.value as 'home' | 'gym' | 'away')}>
+        <select value={newCat} onChange={(e) => setNewCat(e.target.value as EquipmentCategory)} aria-label="Art">
+          {(Object.keys(EQUIPMENT_CATEGORIES) as EquipmentCategory[]).map((k) => <option key={k} value={k}>{EQUIPMENT_CATEGORIES[k]}</option>)}
+        </select>
+        <select value={newLoc} onChange={(e) => setNewLoc(e.target.value as 'home' | 'gym' | 'away')} aria-label="Standort">
           <option value="home">Zuhause</option><option value="gym">Studio</option><option value="away">Unterwegs</option>
         </select>
         <input placeholder="Gewichte kg, z. B. 12, 16, 20 (optional)" value={newKg} onChange={(e) => setNewKg(e.target.value)} />

@@ -10,7 +10,7 @@ import { getWeather } from './weather.ts';
 import { geocode, getWeatherPlace, setWeatherPlace, validPlace } from './settings.ts';
 import { whereIs } from './where.ts';
 import { outdoorCheck } from '../shared/weather.ts';
-import type { DayLocation, SessionPayload } from '../shared/types.ts';
+import { EQUIPMENT_CATEGORIES, type DayLocation, type SessionPayload } from '../shared/types.ts';
 
 const LOCATIONS: DayLocation[] = ['studio', 'home', 'away'];
 
@@ -22,7 +22,7 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
 
   app.get('/api/bootstrap', async () => loadBootstrap(db));
 
-  app.put<{ Params: { id: string }; Body: Partial<{ name: string; active: boolean; location: string; weights_kg: number[]; portable: boolean | null }> }>(
+  app.put<{ Params: { id: string }; Body: Partial<{ name: string; active: boolean; location: string; weights_kg: number[]; portable: boolean | null; category: string }> }>(
     '/api/equipment/:id',
     async (req, reply) => {
       const id = Number(req.params.id);
@@ -35,10 +35,11 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
       if (b.location !== undefined && !['gym', 'home', 'away'].includes(b.location)) return reply.code(400).send({ error: 'bad location' });
       if (b.name !== undefined && (typeof b.name !== 'string' || !b.name.trim())) return reply.code(400).send({ error: 'name required' });
       if (b.portable !== undefined && b.portable !== null && typeof b.portable !== 'boolean') return reply.code(400).send({ error: 'bad portable' });
+      if (b.category !== undefined && !(b.category in EQUIPMENT_CATEGORIES)) return reply.code(400).send({ error: 'bad category' });
       const portable = b.portable === undefined ? cur.portable : b.portable === null ? null : b.portable ? 1 : 0;
-      db.prepare('UPDATE equipment SET name = ?, active = ?, location = ?, weights_kg = ?, portable = ? WHERE id = ?').run(
+      db.prepare('UPDATE equipment SET name = ?, active = ?, location = ?, weights_kg = ?, portable = ?, category = ? WHERE id = ?').run(
         (b.name ?? cur.name).trim(), b.active === undefined ? cur.active : b.active ? 1 : 0,
-        b.location ?? cur.location, JSON.stringify(b.weights_kg ?? JSON.parse(cur.weights_kg)), portable, id,
+        b.location ?? cur.location, JSON.stringify(b.weights_kg ?? JSON.parse(cur.weights_kg)), portable, b.category ?? cur.category, id,
       );
       return { ok: true };
     },
@@ -48,6 +49,7 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
     const b = req.body;
     if (!b?.name?.trim()) return reply.code(400).send({ error: 'name required' });
     if (!['gym', 'home', 'away'].includes(b.location)) return reply.code(400).send({ error: 'bad location' });
+    if (b.category !== undefined && !(b.category in EQUIPMENT_CATEGORIES)) return reply.code(400).send({ error: 'bad category' });
     const r = db.prepare('INSERT INTO equipment (name, category, location, weights_kg, active) VALUES (?, ?, ?, ?, 1)').run(
       b.name.trim(), b.category ?? 'custom', b.location, JSON.stringify(b.weights_kg ?? []),
     );
@@ -122,7 +124,8 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
 
   // MyWhoosh: Vorschau (sendet nichts) und Upload (nur auf Knopfdruck).
   const findWorkout = (id: number) => loadBootstrap(db).workouts.find((w) => w.id === id) ?? null;
-  const bikeIds = () => new Set((db.prepare("SELECT id FROM equipment WHERE category IN ('bike', 'gravel', 'mtb')").all() as { id: number }[]).map((r) => r.id));
+  // MyWhoosh ist Indoor: nur Workouts am Indoor-Rad (Art „bike“), keine Ausfahrten draußen.
+  const bikeIds = () => new Set((db.prepare("SELECT id FROM equipment WHERE category = 'bike'").all() as { id: number }[]).map((r) => r.id));
   const NOT_BIKE = 'Kein Radtraining – nur Radeinheiten gehen an MyWhoosh';
   app.get<{ Params: { id: string } }>('/api/workouts/:id/mywhoosh', async (req, reply) => {
     const w = findWorkout(Number(req.params.id));

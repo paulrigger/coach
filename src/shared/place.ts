@@ -3,7 +3,7 @@
 import type { DayLocation, Equipment, Workout } from './types.ts';
 
 /** Kategorien, die man mitnehmen kann, auch wenn das Gerät zuhause steht. */
-const PORTABLE_CATEGORIES = new Set(['kettlebell', 'bands', 'rings', 'shoes', 'gravel', 'mtb']);
+const PORTABLE_CATEGORIES = new Set(['kettlebell', 'bands', 'rings', 'shoes', 'road', 'gravel', 'mtb']);
 
 /** Automatische Einschätzung: unterwegs-Geräte und typische Mitnehm-Kategorien. */
 export const autoPortable = (e: Pick<Equipment, 'category' | 'location'>) =>

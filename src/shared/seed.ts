@@ -1,5 +1,5 @@
 // Startdaten: Geräte, Übungen, Workouts. Nur beim ersten Start in die DB geschrieben.
-import type { Equipment, Exercise, Workout, WorkoutItem, WorkoutLocation, Category, Format, Intensity, WorkoutStatus } from './types.ts';
+import type { Equipment, Exercise, Workout, WorkoutItem, WorkoutLocation, Category, Format, Intensity, WorkoutStatus, RunsOn } from './types.ts';
 
 export const SEED_EQUIPMENT: Omit<Equipment, 'id' | 'portable'>[] = [
   { name: 'Kettlebells', category: 'kettlebell', location: 'home', weights_kg: [12, 14, 16, 18, 20], active: true },
@@ -74,7 +74,7 @@ interface ItemSeed {
 }
 export interface WorkoutSeed {
   name: string; category: Category; format: Format; location: WorkoutLocation; intensity: Intensity;
-  est: number; rounds?: number; rest?: number; status: WorkoutStatus; items: ItemSeed[]; hint?: string; runsOn?: 'garmin' | 'smartrow' | 'mywhoosh';
+  est: number; rounds?: number; rest?: number; status: WorkoutStatus; items: ItemSeed[]; hint?: string; runsOn?: RunsOn;
 }
 
 export const SEED_WORKOUTS: WorkoutSeed[] = [
@@ -153,10 +153,6 @@ export const SEED_WORKOUTS: WorkoutSeed[] = [
     items: [{ ex: 'Radfahren Intervall', label: 'Radfahren 5 min', duration_s: 300, sets: 4, zone: 'Z4', rest_s: 180 }],
   },
   {
-    name: 'Gravel locker unterwegs', category: 'cardio', format: 'guided', location: 'away', intensity: 'easy', est: 40, status: 'draft',
-    items: [{ ex: 'Gravel locker', label: 'Gravel locker 40 min', duration_s: 2400, zone: 'Z2' }],
-  },
-  {
     name: 'Mobility Hüfte und Rücken', category: 'mobility', format: 'guided', location: 'any', intensity: 'easy', est: 15, status: 'draft',
     items: [{ ex: 'Hüftbeuger-Dehnung', duration_s: 40, sets: 2 }, { ex: 'Cat-Cow', reps: 10, sets: 2 }],
   },
@@ -233,3 +229,20 @@ export const RETIRED_RUNS = ['Lauf locker 30 min', 'Lauf Fahrtspiel 6 × 1 min']
 /** Rudereinheiten ohne exaktes SmartRow-Preset (Grundidee: nichts im Builder anlegen). rowing-v2 ersetzt bzw. pausiert sie. */
 export const RETIRED_ROWING = ['Rudern Schwelle 4 × 4 min', 'Rudern 4 × 500 m'];
 export const PAUSED_ROWING = ['Rudern Pyramide 1–4–1 min'];
+
+/** Ausfahrten: ohne Vorgaben (keine Watt, keine Zone, keine Dauer). Coach sagt nur, dass es heute passt und bis wann es hell ist.
+ *  est = Schätzung nur für die Tageslicht-Regel. Eingetragen per db.ts „rides-v1“, eine Übung je Rad (Übung → Gerät). */
+export const RIDE_HINT = 'Ausfahrt ohne Vorgaben. Länge nach Lust und Tageslicht.';
+export const SEED_RIDES: { bike: 'road' | 'gravel' | 'mtb'; exercise: string; workout: WorkoutSeed }[] = [
+  { bike: 'road', exercise: 'Ausfahrt Rennrad', workout: {
+    name: 'Ausfahrt Rennrad', category: 'cardio', format: 'guided', location: 'away', intensity: 'easy', est: 90, status: 'active',
+    runsOn: 'free', hint: RIDE_HINT, items: [{ ex: 'Ausfahrt Rennrad', label: 'Ausfahrt' }] } },
+  { bike: 'gravel', exercise: 'Ausfahrt Gravel', workout: {
+    name: 'Ausfahrt Gravel', category: 'cardio', format: 'guided', location: 'away', intensity: 'easy', est: 60, status: 'active',
+    runsOn: 'free', hint: RIDE_HINT, items: [{ ex: 'Ausfahrt Gravel', label: 'Ausfahrt' }] } },
+  { bike: 'mtb', exercise: 'Ausfahrt MTB', workout: {
+    name: 'Ausfahrt MTB', category: 'cardio', format: 'guided', location: 'away', intensity: 'easy', est: 60, status: 'active',
+    runsOn: 'free', hint: RIDE_HINT, items: [{ ex: 'Ausfahrt MTB', label: 'Ausfahrt' }] } },
+];
+/** Frühere Rad-Einheit mit Vorgabe (40 min Z2), widerspricht „Ausfahrt ist Ausfahrt“. */
+export const RETIRED_RIDES = ['Gravel locker unterwegs'];

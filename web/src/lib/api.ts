@@ -98,7 +98,7 @@ export const api = {
   listServerSessions: () => call<{ uuid: string; workout_snapshot: Workout; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null }[]>('GET', '/api/sessions'),
 
   saveEquipment: (id: number, body: Record<string, unknown>) => call<{ ok: true }>('PUT', `/api/equipment/${id}`, body),
-  addEquipment: (body: { name: string; location: string; weights_kg: number[] }) => call<{ id: number }>('POST', '/api/equipment', body),
+  addEquipment: (body: { name: string; category?: string; location: string; weights_kg: number[] }) => call<{ id: number }>('POST', '/api/equipment', body),
   mywhooshUpload: (id: number) => call<{ ok: true; response: unknown }>('POST', `/api/workouts/${id}/mywhoosh`),
   saveExercise: (id: number, body: Record<string, unknown>) => call<{ ok: true }>('PUT', `/api/exercises/${id}`, body),
   setWorkoutStatus: (id: number, status: 'draft' | 'active' | 'paused') => call<{ ok: true }>('PUT', `/api/workouts/${id}`, { status }),

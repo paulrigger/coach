@@ -219,3 +219,44 @@ test('rowing: only exact SmartRow presets are active; migration rowing-v2 replac
   const active = rows.filter((r) => r.status === 'active').map((r) => r.name).sort();
   assert.deepEqual(active, ['Rudern 5 × 2:00', 'Rudern 6 × 500 m', 'Rudern Grundlage 40 min', 'Rudern Hoch Aerob 6 × 2:30', 'Rudern locker 20 min']);
 });
+
+test('rides: one free ride per bike, no targets, never sent to MyWhoosh', async () => {
+  const b = await boot();
+  const rides = b.workouts.filter((w) => w.runs_on === 'free').map((w) => w.name).sort();
+  assert.deepEqual(rides, ['Ausfahrt Gravel', 'Ausfahrt MTB', 'Ausfahrt Rennrad']);
+  assert.ok(!b.workouts.some((w) => w.name === 'Gravel locker unterwegs'));
+  const road = b.workouts.find((w) => w.name === 'Ausfahrt Rennrad')!;
+  assert.equal(road.status, 'active');
+  assert.ok(road.items.every((it) => it.duration_s === null && it.target_zone === null && it.sets === null));
+  const roadEq = b.equipment.find((e) => road.equipment_ids.includes(e.id))!;
+  assert.equal(roadEq.category, 'road');
+  const hdr = { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' };
+  const mw = (await app.inject({ method: 'GET', url: `/api/workouts/${road.id}/mywhoosh`, headers: hdr })).json();
+  assert.equal(mw.translatable, false);
+  const bad = await app.inject({ method: 'PUT', url: `/api/equipment/${roadEq.id}`, headers: hdr, payload: { category: 'raumschiff' } });
+  assert.equal(bad.statusCode, 400);
+});
+
+test('migration rides-v1 adopts a self-made "Rennrad" (custom → road) and drops the old gravel unit', async () => {
+  const d2 = mkdtempSync(join(tmpdir(), 'coach-ride-'));
+  const path = join(d2, 'r.db');
+  const db2 = openDb(path);
+  // Zustand wie auf dem Pi: Rennrad von Hand angelegt (Art custom), alte Gravel-Einheit da, Ausfahrten fehlen.
+  db2.exec("DELETE FROM seed_marks WHERE key = 'rides-v1'");
+  db2.exec("DELETE FROM workouts WHERE name LIKE 'Ausfahrt %'");
+  db2.exec("DELETE FROM equipment WHERE category = 'road'");
+  const mine = Number(db2.prepare("INSERT INTO equipment (name, category, location, weights_kg, active) VALUES ('Rennrad', 'custom', 'home', '[]', 1)").run().lastInsertRowid);
+  db2.prepare("INSERT INTO workouts (name, category, format, location, intensity, est_minutes, status, source, created_at) VALUES ('Gravel locker unterwegs', 'cardio', 'guided', 'away', 'easy', 40, 'draft', 'seed', ?)").run(new Date().toISOString());
+  db2.close();
+  const db3 = openDb(path);
+  const eq = db3.prepare('SELECT id, category FROM equipment WHERE id = ?').get(mine) as any;
+  const roadCount = (db3.prepare("SELECT COUNT(*) AS n FROM equipment WHERE category = 'road'").get() as any).n;
+  const linked = db3.prepare(`SELECT ee.equipment_id FROM exercise_equipment ee JOIN exercises x ON x.id = ee.exercise_id WHERE x.name = 'Ausfahrt Rennrad'`).get() as any;
+  const old = db3.prepare("SELECT 1 FROM workouts WHERE name = 'Gravel locker unterwegs'").get();
+  db3.close();
+  rmSync(d2, { recursive: true, force: true });
+  assert.equal(eq.category, 'road');
+  assert.equal(roadCount, 1); // kein zweites Rennrad angelegt
+  assert.equal(linked.equipment_id, mine);
+  assert.equal(old, undefined);
+});

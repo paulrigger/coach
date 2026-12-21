@@ -38,4 +38,4 @@ export const INTENSITY_LABEL: Record<string, string> = { easy: 'LOCKER', moderat
 export const INTENSITY_BARS: Record<string, string> = { easy: '■□□', moderate: '■■□', hard: '■■■' };
 
 /** Wo das Training läuft (Kachel-Tag und Hinweiszeile). */
-export const RUNS_ON_LABEL = { garmin: 'GARMIN-TAGESVORSCHLAG', smartrow: 'SMARTROW', mywhoosh: 'MYWHOOSH' } as const;
+export const RUNS_ON_LABEL = { garmin: 'GARMIN-TAGESVORSCHLAG', smartrow: 'SMARTROW', mywhoosh: 'MYWHOOSH', free: 'OHNE VORGABEN' } as const;
