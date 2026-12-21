@@ -260,3 +260,48 @@ test('migration rides-v1 adopts a self-made "Rennrad" (custom → road) and drop
   assert.equal(linked.equipment_id, mine);
   assert.equal(old, undefined);
 });
+
+test('import: preview shows errors without writing; import creates drafts; plan activation activates its workouts', async () => {
+  const hdr = { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' };
+  const payload = {
+    version: 1,
+    exercises: [{ name: 'Beinpresse', location: 'gym', equipment: ['Fitnessstudio'], cues: ['Rücken an der Lehne'] }],
+    workouts: [{ name: 'Studio A', category: 'strength', format: 'strength', location: 'gym', intensity: 'moderate', est_minutes: 50,
+      items: [{ exercise: 'Beinpresse', sets: 3, reps: 12, target_weight_kg: 80 }, { exercise: 'Liegestütze', sets: 3, reps: 10 }] }],
+    plans: [{ name: 'Studio Jänner', valid_from: '2027-01-01', valid_to: '2027-01-31', workouts: ['Studio A'] }],
+  };
+  const bad = await app.inject({ method: 'POST', url: '/api/import/preview', headers: hdr, payload: { payload: { workouts: [{ ...payload.workouts[0], items: [{ exercise: 'Gibtsnicht' }] }] } } });
+  assert.equal(bad.json().ok, false);
+  const before = (await boot()).workouts.length;
+  const pre = (await app.inject({ method: 'POST', url: '/api/import/preview', headers: hdr, payload: { payload } })).json();
+  assert.equal(pre.ok, true);
+  assert.equal((await boot()).workouts.length, before); // Vorschau schreibt nichts
+  const imp = await app.inject({ method: 'POST', url: '/api/import', headers: hdr, payload: { payload, source: 'claude' } });
+  assert.equal(imp.statusCode, 200);
+  const b = await boot();
+  const w = b.workouts.find((x) => x.name === 'Studio A')!;
+  assert.equal(w.status, 'draft');
+  assert.equal(w.source, 'claude');
+  assert.equal(w.items.length, 2);
+  // Zweiter Import gleichen Namens wird abgelehnt
+  assert.equal((await app.inject({ method: 'POST', url: '/api/import', headers: hdr, payload: { payload } })).statusCode, 400);
+  const plans = (await app.inject({ method: 'GET', url: '/api/plans', headers: hdr })).json();
+  const plan = plans.find((p: any) => p.name === 'Studio Jänner');
+  assert.equal(plan.status, 'draft');
+  assert.deepEqual(plan.workouts.map((x: any) => x.name), ['Studio A']);
+  await app.inject({ method: 'PUT', url: `/api/plans/${plan.id}`, headers: hdr, payload: { status: 'active' } });
+  assert.equal((await boot()).workouts.find((x) => x.name === 'Studio A')!.status, 'active');
+});
+
+test('export round-trips: exported workouts validate against an empty database context', async () => {
+  const hdr = { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' };
+  const ex = (await app.inject({ method: 'GET', url: '/api/export', headers: hdr })).json();
+  assert.equal(ex.version, 1);
+  assert.ok(ex.workouts.length > 10);
+  const { validateTransfer } = await import('../shared/transfer.ts');
+  const eq = (await boot()).equipment.map((e) => e.name);
+  // Nur Workouts mit Inhalt (Platzhalter ohne Übungen sind nicht importierbar)
+  const payload = { ...ex, plans: [], workouts: ex.workouts.filter((w: any) => w.items.length > 0) };
+  const r = validateTransfer(payload, { exercises: [], equipment: eq, workouts: [], plans: [] });
+  assert.deepEqual(r.errors, []);
+});

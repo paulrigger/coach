@@ -276,3 +276,11 @@ textarea { resize: vertical; }
 .eedit .row-gap .btn { flex: 1; }
 
 .tabbar .tab-icon { font-size: 22px; font-weight: 400; letter-spacing: 0; font-family: var(--font-ui); }
+
+/* Workouts: Import, Export, Pläne */
+.transfer-bar { align-items: center; border-bottom: 1px solid var(--border-hairline); gap: 16px; }
+.transfer { border-bottom: 1px solid var(--border-hairline); }
+.transfer-text { width: 100%; font-size: 13px; line-height: 1.4; resize: vertical; background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-hairline); padding: 10px; }
+.transfer-list { display: grid; gap: 4px; padding-left: 0; }
+.transfer-list li { list-style: none; }
+.transfer .row-gap .btn { flex: 1; min-width: 110px; }

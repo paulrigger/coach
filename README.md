@@ -156,4 +156,15 @@ Verlauf, Backup.
 - `GARMIN=0` schaltet den Abruf ab. Die App läuft dann mit „Ohne Garmin-Daten“ weiter.
 - Prüfen: `docker logs coach | grep garmin` zeigt je Abruf Datum, Aktivitäten und Zuordnungen.
 
-Noch nicht: Morgenjob (der 30-min-Abruf deckt den Morgen ab), MCP und Claude-Import (Phase 3), Web-Push (Phase 4).
+Morgenjob: nicht nötig, der 30-min-Abruf deckt den Morgen ab.
+
+## Phase-3-Stand: Claude-Anbindung
+
+- **Austauschformat** (`docs/austauschformat.md`, Prüfung `src/shared/transfer.ts`): Übungen, Workouts, Pläne als JSON, inkl. Grundidee-Regeln.
+- **Workouts → ↓ IMPORT:** JSON einfügen, PRÜFEN (Vorschau, schreibt nichts), SPEICHERN (alles als Entwurf, Quelle `manual`).
+  API: `POST /api/import/preview`, `POST /api/import` (`source: "claude"` für Claude-Importe).
+- **Workouts → ↑ EXPORT:** alles als `coach-export-JJJJ-MM-TT.json` (und in die Zwischenablage). `GET /api/export`.
+- **Pläne:** `GET /api/plans`, `PUT /api/plans/:id` (`active` aktiviert Plan und seine Workouts, `paused` nur den Plan). Kein Löschen.
+- Studioplan per Foto geht damit schon ohne MCP (siehe Doku).
+
+Noch offen: MCP-Server `coach-mcp` (nutzt dieselben Funktionen; externer Zugang/OAuth am Pi nach Freigabe), monatlicher Claude-Job, Web-Push (Phase 4).

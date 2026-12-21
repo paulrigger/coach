@@ -9,6 +9,7 @@ import { buildPayload, isBikeWorkout, mywhooshConfigured, uploadToMyWhoosh } fro
 import { getWeather } from './weather.ts';
 import { geocode, getWeatherPlace, setWeatherPlace, validPlace } from './settings.ts';
 import { whereIs } from './where.ts';
+import { checkTransfer, exportTransfer, importTransfer, listPlans, setPlanStatus } from './transfer.ts';
 import { outdoorCheck } from '../shared/weather.ts';
 import { EQUIPMENT_CATEGORIES, type DayLocation, type SessionPayload } from '../shared/types.ts';
 
@@ -119,6 +120,31 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   });
 
   app.get<{ Querystring: { q?: string } }>('/api/geocode', async (req) => ({ results: await geocode(req.query.q ?? '') }));
+
+  // Austausch (Phase 3): Export, Vorschau, Import. Import legt alles als Entwurf an.
+  app.get('/api/export', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return exportTransfer(db);
+  });
+  app.post<{ Body: { payload?: unknown } }>('/api/import/preview', async (req) => {
+    const r = checkTransfer(db, req.body?.payload);
+    return { ok: r.ok, errors: r.errors, warnings: r.warnings, summary: r.summary };
+  });
+  app.post<{ Body: { payload?: unknown; source?: string } }>('/api/import', async (req, reply) => {
+    const source = req.body?.source === 'claude' ? 'claude' : 'manual';
+    const r = importTransfer(db, req.body?.payload, source);
+    if (!r.ok) return reply.code(400).send({ ok: false, errors: r.errors, warnings: r.warnings });
+    return { ok: true, warnings: r.warnings, summary: r.summary, created: r.created };
+  });
+
+  // Pläne: anzeigen, aktivieren (Plan + seine Workouts), pausieren. Kein Löschen.
+  app.get('/api/plans', async () => listPlans(db));
+  app.put<{ Params: { id: string }; Body: { status?: string } }>('/api/plans/:id', async (req, reply) => {
+    const status = req.body?.status;
+    if (status !== 'active' && status !== 'paused') return reply.code(400).send({ error: 'bad status' });
+    if (!setPlanStatus(db, Number(req.params.id), status)) return reply.code(404).send({ error: 'not found' });
+    return { ok: true };
+  });
 
   app.get('/api/sessions', async () => listSessions(db));
 

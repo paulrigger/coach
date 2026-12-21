@@ -6,6 +6,7 @@ import { unlockAudio } from '../lib/device.ts';
 import { CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL, RUNS_ON_LABEL } from '../lib/util.ts';
 import { fmtDuration, itemName, planLine } from '../../../src/shared/format.ts';
 import { CueSheet } from './CueSheet.tsx';
+import { exportToFile, ImportPanel, PlansSection } from './Transfer.tsx';
 import type { Exercise } from '../../../src/shared/types.ts';
 
 interface ListProps { boot: Bootstrap & { cached: boolean }; open: (w: Workout) => void; onChanged: () => void }
@@ -32,11 +33,26 @@ export function WorkoutList({ boot, open, onChanged }: ListProps) {
     { title: 'NEU · ENTWÜRFE', list: boot.workouts.filter((w) => w.status === 'draft' && pass(w)) },
     { title: 'PAUSIERT', list: boot.workouts.filter((w) => w.status === 'paused' && pass(w)) },
   ];
+  const [importOpen, setImportOpen] = useState(false);
+  const [xMsg, setXMsg] = useState<string | null>(null);
+  const [plansKey, setPlansKey] = useState(0);
+  const changed = () => { setPlansKey((k) => k + 1); onChanged(); };
+  const doExport = async () => {
+    setXMsg(null);
+    try { setXMsg(await exportToFile()); } catch { setXMsg('Export nur mit Verbindung'); }
+  };
   const setStatus = async (w: Workout, status: 'active' | 'paused') => {
     try { await api.setWorkoutStatus(w.id, status); onChanged(); } catch { /* offline: bleibt wie er ist */ }
   };
   return (
     <div className="screen">
+      <div className="transfer-bar row-gap pad-x">
+        <button className="link mono" onClick={() => setImportOpen(!importOpen)} aria-expanded={importOpen}>↓ IMPORT</button>
+        <button className="link mono" onClick={doExport}>↑ EXPORT</button>
+        {xMsg && <span className="mono small dim">{xMsg}</span>}
+      </div>
+      {importOpen && <ImportPanel onDone={changed} onClose={() => setImportOpen(false)} />}
+      <PlansSection refreshKey={plansKey} onChanged={onChanged} />
       <div className="wfilter">
         <div className="wfilter-row mono" role="group" aria-label="Art">
           <button className={`chip ${cat === 'all' ? 'on' : ''}`} onClick={() => setCat('all')}>ALLE ARTEN</button>

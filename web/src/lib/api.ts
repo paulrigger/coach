@@ -6,6 +6,9 @@ import { kv } from './idb.ts';
 export class AuthError extends Error {}
 export class OfflineError extends Error {}
 
+export interface ImportCheck { ok: boolean; errors: string[]; warnings: string[]; summary?: { newExercises: string[]; workouts: string[]; plans: string[] } }
+export interface PlanView { id: number; name: string; valid_from: string | null; valid_to: string | null; status: string; workouts: { id: number; name: string; status: string }[] }
+
 export interface WeatherPlace { name: string; lat: number; lon: number; source: 'setting' | 'env' | 'default' }
 export interface GeoResult { name: string; detail: string; lat: number; lon: number }
 
@@ -93,6 +96,12 @@ export const api = {
   settings: () => call<{ weatherPlace: WeatherPlace }>('GET', '/api/settings'),
   setWeatherPlace: (p: { name: string; lat: number; lon: number }) => call<{ weatherPlace: WeatherPlace }>('PUT', '/api/settings/weather-place', p),
   geocode: (q: string) => call<{ results: GeoResult[] }>('GET', `/api/geocode?q=${encodeURIComponent(q)}`),
+
+  exportAll: () => call<Record<string, unknown>>('GET', '/api/export'),
+  importPreview: (payload: unknown) => call<ImportCheck>('POST', '/api/import/preview', { payload }),
+  importSave: (payload: unknown) => call<ImportCheck & { created: { exercises: number; workouts: number; plans: number } }>('POST', '/api/import', { payload }),
+  plans: () => call<PlanView[]>('GET', '/api/plans'),
+  setPlanStatus: (id: number, status: 'active' | 'paused') => call<{ ok: true }>('PUT', `/api/plans/${id}`, { status }),
 
   syncSessions: (sessions: SessionPayload[]) => call<{ sessions: number; entries: number }>('POST', '/api/sessions/sync', { sessions }),
   listServerSessions: () => call<{ uuid: string; workout_snapshot: Workout; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null }[]>('GET', '/api/sessions'),
