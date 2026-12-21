@@ -106,7 +106,10 @@ export function App() {
   return (
     <div className="app">
       <div className="topline mono small">
-        <span>{online && !boot.cached ? 'ONLINE' : 'OFFLINE'}{pending ? ` · ${pending} NICHT SYNCHRON` : ''}</span>
+        {/* Nur Abweichungen zeigen: offline oder nicht synchron. Online ist der Normalfall. */}
+        <span className={online && !boot.cached ? '' : 'warn'}>
+          {[online && !boot.cached ? '' : 'OFFLINE', pending ? `${pending} NICHT SYNCHRON` : ''].filter(Boolean).join(' · ')}
+        </span>
         <span className="topline-right">
           {wx?.data && <WeatherChips w={wx.data} />}
           <button className="link mono" onClick={() => setView({ name: 'settings' })} aria-label="Einstellungen">⚙</button>
