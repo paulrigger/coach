@@ -14,10 +14,20 @@ export const audioPrefs = {
   },
 };
 
-export function unlockAudio() {
-  // Kurz dazwischen statt Musik stoppen: Spotify u. a. werden leiser (Safari Audio Session API, sonst ohne Wirkung).
+// Safari Audio Session API. 'transient': Ansagen folgen dem Stumm-Schalter, Musik wird nur leiser.
+// 'playback' (nur während eines Trainings): Ansagen und Signalton auch bei stummem Handy, Musik pausiert.
+let trainingAudio = false;
+export function setTrainingAudio(on: boolean) {
+  trainingAudio = on;
+  applyAudioSession();
+}
+function applyAudioSession() {
   const nav = navigator as Navigator & { audioSession?: { type: string } };
-  try { if (nav.audioSession) nav.audioSession.type = 'transient'; } catch { /* nicht unterstützt */ }
+  try { if (nav.audioSession) nav.audioSession.type = trainingAudio ? 'playback' : 'transient'; } catch { /* nicht unterstützt */ }
+}
+
+export function unlockAudio() {
+  applyAudioSession();
   if (!ctx) ctx = new AudioContext();
   if (ctx.state === 'suspended') void ctx.resume();
   // Sprachausgabe einmal stumm anstoßen, damit spätere Ansagen ohne Tipp gehen (iOS).

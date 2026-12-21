@@ -3,7 +3,7 @@ import type { Bootstrap, Exercise, Workout } from '../../../src/shared/types.ts'
 import { flatSteps, guidedSteps, roundSteps, targetText, type Step } from '../../../src/shared/format.ts';
 import { addEntry, discardRec, finishRec, flushSync, lastEntriesFor, saveRec, type SessionRecord, type Progress } from '../lib/sessions.ts';
 import { sessions as store } from '../lib/idb.ts';
-import { audioPrefs, beep, keepAwake, speak, unlockAudio } from '../lib/device.ts';
+import { audioPrefs, beep, keepAwake, setTrainingAudio, speak, unlockAudio } from '../lib/device.ts';
 import { cuesFor, currentPhase, dueCues } from '../../../src/shared/voice.ts';
 import { clock, CAT_LABEL, FORMAT_LABEL, INTENSITY_LABEL } from '../lib/util.ts';
 import { CueSheet } from './CueSheet.tsx';
@@ -80,6 +80,8 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
   }, [uuid]);
 
   useEffect(() => keepAwake(), []);
+  // Training: Ansagen auch bei stummem Handy (Audio-Session 'playback'); danach zurück auf 'transient'.
+  useEffect(() => { setTrainingAudio(true); return () => setTrainingAudio(false); }, []);
 
   // Nach Neuladen/Fortsetzen ist Audio gesperrt: der erste Tipp im Training entsperrt Ton und Sprache wieder.
   useEffect(() => {
