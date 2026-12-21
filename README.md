@@ -178,6 +178,8 @@ Morgenjob: nicht nötig, der 30-min-Abruf deckt den Morgen ab.
   „Halbzeit“ ab 2 min Dauer; „drei, zwei, eins“ vor jedem Ende auf Zeit; bei Stationen auf Zeit „Zeit“. Danach wie bisher der Signalton.
 - Veraltetes wird nach Standby nicht nachgeholt (Zahlen nach 0,9 s, Ansagen nach 4 s verworfen).
 - Einstellungen → TON IM TRAINING: Ansagen und Signalton getrennt (im Gerät gespeichert), „Ansage probehören“.
+- **Probe Spracheingabe** (Einstellungen): testet `SpeechRecognition` auf dem Gerät (Homescreen-App ja/nein, ohne/mit Ansage davor),
+  erkennt „weiter / next / nächste Übung / geschafft / fertig“ (`matchNext` in `voice.ts`), Protokoll zum Kopieren. Im Training noch nicht aktiv.
 - Training: Stumm-Knopf (Lautsprecher) oben rechts schaltet Ansagen und Signalton gemeinsam ab, bleibt bis zum Wiedereinschalten; die Einstellungen bleiben unverändert.
 - Musik: `navigator.audioSession.type = 'transient'` (Safari), damit Spotify leiser wird statt stoppt. Nur im Vordergrund mit Display an.
 

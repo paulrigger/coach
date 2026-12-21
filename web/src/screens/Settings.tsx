@@ -3,6 +3,7 @@ import { EQUIPMENT_CATEGORIES, type Bootstrap, type Equipment, type EquipmentCat
 import { api, type GeoResult, type WeatherPlace } from '../lib/api.ts';
 import { autoPortable, isPortable } from '../../../src/shared/place.ts';
 import { audioPrefs, speak, unlockAudio } from '../lib/device.ts';
+import { VoiceProbe } from './VoiceProbe.tsx';
 
 /** Standort fürs Wetter: Ort suchen (Open-Meteo), antippen, gespeichert. Standard ist Lustenau. */
 function WeatherPlaceSection({ offline, onSaved }: { offline: boolean; onSaved: () => void }) {
@@ -165,6 +166,7 @@ export function Settings({ boot, reload, onLogout }: Props) {
     <div className="screen">
       <WeatherPlaceSection offline={offline} onSaved={reload} />
       <AudioSection />
+      <VoiceProbe />
       <h1 className="display huge pad-x">GERÄTE</h1>
       <p className="mono small dim pad-x">Antippen zum Bearbeiten. AUS blendet Workouts mit dem Gerät aus, gelöscht wird nichts.
         Zuhause ist alles da. Unterwegs fragt Heute, was du dabei hast (Geräte mit MOBIL).</p>

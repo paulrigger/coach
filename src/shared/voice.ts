@@ -113,3 +113,9 @@ export function cuesFor(ph: Phase): Cue[] {
 export function dueCues(cues: Cue[], fired: Set<string>, now: number): Cue[] {
   return cues.filter((c) => !fired.has(c.id) && now >= c.atMs && now - c.atMs < (c.kind === 'count' ? 900 : 4000));
 }
+
+/** Sprachbefehl „weiter“ erkennen: weiter, next, nächste (Übung), geschafft, fertig. Groß/klein und Satzzeichen egal. */
+export function matchNext(transcript: string): boolean {
+  const t = transcript.toLocaleLowerCase('de').replace(/[^\p{L}\s]/gu, ' ');
+  return /\b(weiter|next|nächste|naechste|geschafft|fertig)\b/u.test(t);
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cuesFor, currentPhase, dueCues, speakDuration, speakName, speakTarget, type ProgressLike } from './voice.ts';
+import { cuesFor, currentPhase, dueCues, matchNext, speakDuration, speakName, speakTarget, type ProgressLike } from './voice.ts';
 import type { Step } from './format.ts';
 
 const st = (name: string, o: Partial<Step> = {}): Step =>
@@ -72,4 +72,9 @@ test('due cues fire once and skip stale ones after standby', () => {
   assert.deepEqual(dueCues(cues, new Set([cues[0].id, cues[1].id]), 148_500).map((c) => c.text), ['zwei']);
   // Ansage 10 s zu spät: wird nicht mehr gesagt
   assert.deepEqual(dueCues(cues, new Set(), 10_000).map((c) => c.text), []);
+});
+
+test('voice command "next": weiter, next, nächste Übung, geschafft, fertig – not other words', () => {
+  for (const t of ['weiter', 'Weiter!', 'next', 'Nächste Übung', 'geschafft', 'fertig.', 'ok weiter']) assert.equal(matchNext(t), true, t);
+  for (const t of ['', 'Pause', 'erweitert', 'Wetter', 'noch zwei']) assert.equal(matchNext(t), false, t);
 });
