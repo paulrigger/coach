@@ -36,3 +36,6 @@ export const FORMAT_LABEL: Record<string, string> = { strength: 'KRAFT', flow: '
 export const INTENSITY_LABEL: Record<string, string> = { easy: 'LOCKER', moderate: 'MODERAT', hard: 'HART' };
 /** Block-Glyphs: immer zusammen mit Text zeigen, nie Farbe allein. */
 export const INTENSITY_BARS: Record<string, string> = { easy: '■□□', moderate: '■■□', hard: '■■■' };
+
+/** Wo das Training läuft (Kachel-Tag und Hinweiszeile). */
+export const RUNS_ON_LABEL = { garmin: 'GARMIN-TAGESVORSCHLAG', smartrow: 'SMARTROW', mywhoosh: 'MYWHOOSH' } as const;

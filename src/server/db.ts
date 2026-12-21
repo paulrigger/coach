@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
+import { RETIRED_RUNS, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
 
 export type Db = DatabaseSync;
 
@@ -11,6 +11,7 @@ export function openDb(path: string): Db {
   seedIfEmpty(db);
   seedOnce(db, 'rowing-v1', SEED_ROWING);
   seedRunning(db);
+  runningV2(db);
   return db;
 }
 
@@ -154,6 +155,11 @@ function migrateColumns(db: Db) {
     const upd = db.prepare('UPDATE workouts SET hint = ? WHERE name = ? AND hint IS NULL');
     for (const w of SEED_ROWING) if (w.hint) upd.run(w.hint, w.name);
   }
+  if (!cols('workouts').includes('runs_on')) {
+    db.exec('ALTER TABLE workouts ADD COLUMN runs_on TEXT');
+    // Bestehende Rudereinheiten mit SmartRow-Hinweis laufen in SmartRow.
+    db.exec("UPDATE workouts SET runs_on = 'smartrow' WHERE category = 'rowing' AND hint IS NOT NULL");
+  }
   if (!cols('exercises').includes('summary')) {
     db.exec('ALTER TABLE exercises ADD COLUMN summary TEXT');
     // Bestehende Übungen (Pi) bekommen die Startbeschreibung aus dem Seed, wenn noch keine da ist.
@@ -239,13 +245,47 @@ function seedRunning(db: Db) {
   }
 }
 
+/** Grundidee: keine konkreten Lauf-Vorgaben aus Coach. Die Läufe mit fester Pace/Intervallen (running-v1) gehen,
+ *  der Garmin-Tagesvorschlag kommt. Läufe mit Verlauf werden nur pausiert (Sessions verweisen darauf), sonst gelöscht. */
+function runningV2(db: Db) {
+  const KEY = 'running-v2';
+  if (db.prepare('SELECT 1 FROM seed_marks WHERE key = ?').get(KEY)) return;
+  const now = new Date().toISOString();
+  db.exec('BEGIN');
+  try {
+    for (const name of RETIRED_RUNS) {
+      for (const w of db.prepare("SELECT id FROM workouts WHERE name = ? AND source = 'seed'").all(name) as { id: number }[]) {
+        const used = db.prepare('SELECT 1 FROM sessions WHERE workout_id = ? LIMIT 1').get(w.id);
+        if (used) db.prepare("UPDATE workouts SET status = 'paused' WHERE id = ?").run(w.id);
+        else db.prepare('DELETE FROM workouts WHERE id = ?').run(w.id);
+      }
+    }
+    const shoes = (db.prepare("SELECT id FROM equipment WHERE name = 'Laufschuhe'").get() as { id: number } | undefined)?.id;
+    const insEx = db.prepare('INSERT OR IGNORE INTO exercises (name, location, is_unilateral, cues, common_mistakes, summary) VALUES (?, ?, 0, ?, ?, ?)');
+    for (const x of SEED_RUNNING.exercises) {
+      insEx.run(x.name, x.location, JSON.stringify(x.cues), JSON.stringify(x.mistakes), x.summary);
+      const id = (db.prepare('SELECT id FROM exercises WHERE name = ?').get(x.name) as { id: number }).id;
+      if (shoes) db.prepare('INSERT OR IGNORE INTO exercise_equipment (exercise_id, equipment_id) VALUES (?, ?)').run(id, shoes);
+    }
+    const exId = new Map<string, number>();
+    for (const r of db.prepare('SELECT id, name FROM exercises').all() as { id: number; name: string }[]) exId.set(r.name, r.id);
+    const have = new Set((db.prepare('SELECT name FROM workouts').all() as { name: string }[]).map((r) => r.name));
+    insertWorkouts(db, SEED_RUNNING.workouts.filter((w) => !have.has(w.name)), exId, now);
+    db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, now);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
 function insertWorkouts(db: Db, list: WorkoutSeed[], exId: Map<string, number>, now: string) {
-  const insW = db.prepare(`INSERT INTO workouts (name, category, format, location, intensity, est_minutes, rounds, rest_between_rounds_s, status, source, created_at, hint)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?, ?)`);
+  const insW = db.prepare(`INSERT INTO workouts (name, category, format, location, intensity, est_minutes, rounds, rest_between_rounds_s, status, source, created_at, hint, runs_on)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', ?, ?, ?)`);
   const insI = db.prepare(`INSERT INTO workout_items (workout_id, position, block, exercise_id, label, sets, reps, duration_s, distance_m, target_weight_kg, target_zone, rest_s, note)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`);
   for (const w of list) {
-    const r = insW.run(w.name, w.category, w.format, w.location, w.intensity, w.est, w.rounds ?? null, w.rest ?? null, w.status, now, w.hint ?? null);
+    const r = insW.run(w.name, w.category, w.format, w.location, w.intensity, w.est, w.rounds ?? null, w.rest ?? null, w.status, now, w.hint ?? null, w.runsOn ?? null);
     const wid = Number(r.lastInsertRowid);
     w.items.forEach((it, i) => {
       const ex = it.ex ? exId.get(it.ex) : undefined;

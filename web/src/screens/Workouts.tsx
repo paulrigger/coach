@@ -3,7 +3,7 @@ import type { Bootstrap, Workout } from '../../../src/shared/types.ts';
 import { api } from '../lib/api.ts';
 import { newSession, saveRec } from '../lib/sessions.ts';
 import { unlockAudio } from '../lib/device.ts';
-import { CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL } from '../lib/util.ts';
+import { CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL, RUNS_ON_LABEL } from '../lib/util.ts';
 import { fmtDuration, itemName, planLine } from '../../../src/shared/format.ts';
 import { CueSheet } from './CueSheet.tsx';
 import type { Exercise } from '../../../src/shared/types.ts';
@@ -132,7 +132,7 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
       <button className="link mono" onClick={onBack}>← ZURÜCK</button>
       <div className="mono label">{CAT_LABEL[w.category]} · {FORMAT_LABEL[w.format]}</div>
       <h1 className="display huge">{w.name}</h1>
-      <p className="mono small">{INTENSITY_BARS[w.intensity]} {INTENSITY_LABEL[w.intensity]} · {w.est_minutes} MIN
+      <p className="mono small">{w.runs_on === 'garmin' ? 'PACE UND DAUER: GARMIN' : `${INTENSITY_BARS[w.intensity]} ${INTENSITY_LABEL[w.intensity]} · ${w.est_minutes} MIN`}
       </p>
       {(w.rounds || w.rest_between_rounds_s) && (
         <p className="rounds mono">
@@ -141,7 +141,7 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
           {w.rest_between_rounds_s ? `PAUSE ZWISCHEN DEN RUNDEN ${fmtDuration(w.rest_between_rounds_s).toUpperCase()}` : ''}
         </p>
       )}
-      {w.hint && <p className="mono small hint">SMARTROW · {w.hint}</p>}
+      {w.hint && <p className="mono small hint">{w.runs_on ? `${RUNS_ON_LABEL[w.runs_on]} · ` : ''}{w.hint}</p>}
       <p className="mono small dim">GERÄTE: {w.equipment_ids.map(eqName).filter(Boolean).join(' · ') || 'EIGENGEWICHT'}</p>
       {missing.length > 0 && <p className="mono small warn">FEHLT GERADE: {missing.join(', ')} · STARTEN IST TROTZDEM MÖGLICH</p>}
       {w.format === 'flow' && kbWeights.length > 0 && (
@@ -169,7 +169,8 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
         ))}
       </ol>
       <button className="btn btn-paper btn-xl" onClick={start} disabled={w.items.length === 0}>TRAINING STARTEN →</button>
-      {w.category === 'cardio' && (
+      {w.category === 'cardio' && w.runs_on !== 'garmin'
+        && w.equipment_ids.some((id) => ['bike', 'gravel', 'mtb'].includes(boot.equipment.find((e) => e.id === id)?.category ?? '')) && (
         <>
           <button className="btn btn-ghost" onClick={sendMyWhoosh} disabled={mwBusy || w.items.length === 0}>AN MYWHOOSH SENDEN</button>
           {mwMsg && <p className="mono small">{mwMsg}</p>}

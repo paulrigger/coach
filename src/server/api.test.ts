@@ -120,15 +120,38 @@ test('weather place: Lustenau by default, changeable in settings, bad input reje
   assert.equal(w.place.name, 'Dornbirn');
 });
 
-test('running seed: Laufschuhe exist and both runs need them', async () => {
+test('running: one Garmin day-suggestion run, no fixed pace or intervals from Coach', async () => {
   const b = await boot();
   const shoes = b.equipment.find((e) => e.name === 'Laufschuhe')!;
   assert.equal(shoes.location, 'away');
-  for (const name of ['Lauf locker 30 min', 'Lauf Fahrtspiel 6 × 1 min']) {
-    const w = b.workouts.find((x) => x.name === name)!;
-    assert.equal(w.status, 'active');
-    assert.deepEqual(w.equipment_ids, [shoes.id]);
-  }
+  const runs = b.workouts.filter((w) => w.equipment_ids.includes(shoes.id));
+  assert.deepEqual(runs.map((w) => w.name), ['Laufen']);
+  const run = runs[0];
+  assert.equal(run.runs_on, 'garmin');
+  assert.equal(run.status, 'active');
+  assert.ok(run.items.every((it) => it.duration_s === null && it.distance_m === null && it.target_zone === null && it.sets === null));
+  // Rudern läuft in SmartRow
+  assert.ok(b.workouts.filter((w) => w.category === 'rowing').every((w) => w.runs_on === 'smartrow'));
+});
+
+test('migration running-v2 removes old pace runs on an existing database, keeps those with history paused', async () => {
+  const d2 = mkdtempSync(join(tmpdir(), 'coach-mig-'));
+  const path = join(d2, 'm.db');
+  const db2 = openDb(path);
+  // Zustand wie auf dem Pi nach running-v1: zwei alte Läufe, einer davon schon gelaufen.
+  db2.exec("DELETE FROM seed_marks WHERE key = 'running-v2'");
+  db2.exec("DELETE FROM workouts WHERE name = 'Laufen'");
+  const now = new Date().toISOString();
+  const ins = db2.prepare("INSERT INTO workouts (name, category, format, location, intensity, est_minutes, status, source, created_at) VALUES (?, 'cardio', 'guided', 'away', 'easy', 30, 'active', 'seed', ?)");
+  const a = Number(ins.run('Lauf locker 30 min', now).lastInsertRowid);
+  ins.run('Lauf Fahrtspiel 6 × 1 min', now);
+  db2.prepare("INSERT INTO sessions (uuid, workout_id, workout_snapshot, started_at) VALUES ('s-old', ?, '{}', ?)").run(a, now);
+  db2.close();
+  const db3 = openDb(path);
+  const rows = db3.prepare("SELECT name, status FROM workouts WHERE name LIKE 'Lauf%' ORDER BY name").all() as any[];
+  db3.close();
+  rmSync(d2, { recursive: true, force: true });
+  assert.deepEqual(rows.map((r) => [r.name, r.status]), [['Lauf locker 30 min', 'paused'], ['Laufen', 'active']]);
 });
 
 test('away: only workouts for what I carry; home equipment like the rower never shows', async () => {
@@ -143,10 +166,10 @@ test('away: only workouts for what I carry; home equipment like the rower never 
   const withKb = await get([kb]);
   assert.ok(withKb.cards.some((c: any) => c.workout.equipment_ids.includes(kb)));
   assert.ok(withKb.cards.every((c: any) => c.workout.equipment_ids.every((id: number) => id === kb)));
-  // Laufschuhe dabei, aber kein Wetter (WEATHER=0): Draußen-Läufe kommen nicht.
+  // Laufschuhe dabei, aber kein Wetter (WEATHER=0): der Draußen-Lauf kommt nicht.
   const shoes = b.equipment.find((e) => e.name === 'Laufschuhe')!.id;
   const run = await get([shoes]);
-  assert.ok(run.cards.every((c: any) => !c.workout.name.startsWith('Lauf ')));
+  assert.ok(run.cards.every((c: any) => c.workout.runs_on !== 'garmin'));
   const bad = await app.inject({ method: 'GET', url: '/api/suggestions?location=away&carry=abc', headers: hdr });
   assert.equal(bad.statusCode, 400);
 });

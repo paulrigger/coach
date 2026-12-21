@@ -3,6 +3,20 @@
 Persönlicher Trainingsplan als PWA für das iPhone. Läuft auf dem Pi unter `coach.paulrigger.ddnsfree.com`.
 Design: `DESIGN.md` (Swiss Print). Auftrag und Phasen: siehe Projektnotizen.
 
+## Grundidee
+
+1. **Coach entscheidet, was heute passt.** Grundlage sind Garmin-Erholung und Belastungsfokus, der Ort, was dabei ist, und das Wetter.
+   Daraus werden 3–4 antippbare Vorschläge.
+2. **Jedes Training läuft dort, wo es ohnehin läuft, oder ist schon verfügbar.** Feld `runs_on` am Workout:
+   - `garmin`: Laufen über den Tagesvorschlag der Uhr.
+   - `smartrow`: Rudern mit SmartRow-Preset.
+   - `mywhoosh`: Rad, Upload nur auf Knopfdruck.
+   - leer: Coach führt selbst durch, z. B. Kettlebell, Hyrox, Eigengewicht.
+3. **Coach widerspricht keinem Gerät.** Was ein Gerät schon entscheidet, gibt Coach nicht konkret vor.
+   Beim Laufen kommen Pace und Dauer von Garmin; die Kachel zeigt nur „Garmin-Tagesvorschlag“.
+4. **Nichts von Hand anlegen.** Keine Intervalle in Garmin oder im SmartRow-Builder bauen müssen. Was nicht direkt verfügbar ist,
+   kommt automatisch aufs Gerät oder gehört nicht in die Vorschläge.
+
 ## Stack
 
 - Server: Fastify + TypeScript, SQLite über `node:sqlite` (Node 22.16+), Login per Cookie wie bei Smarthome.
@@ -87,7 +101,9 @@ Täglich per Cron, z. B. um 03:20:
   Vorschläge kommen nur für Workouts, deren Geräte dabei sind. Draußen-Einheiten (Ort „unterwegs“) brauchen zusätzlich passendes Wetter.
 - **Wetter-Standort** unter Einstellungen (Open-Meteo-Ortssuche), gespeichert in `settings`. Reihenfolge: App > `FORECAST_LAT/LON` > Lustenau.
   `WEATHER=0` schaltet den Abruf ab (Tests).
-- Seed `running-v1`: Gerät „Laufschuhe“, „Lauf locker 30 min“, „Lauf Fahrtspiel 6 × 1 min“ (aktiv).
+- Laufen: Gerät „Laufschuhe“ und eine Einheit „Laufen“ (`runs_on = garmin`, ohne Pace, Dauer oder Intervalle).
+  Coach schlägt sie vor, wenn der Tag, die Laufschuhe und das Wetter passen. Die Dauer 45 min dient nur der Tageslicht-Regel.
+  `running-v2` entfernt die früheren Läufe mit fester Pace (mit Verlauf: pausiert).
 
 ### Screenshots
 
@@ -97,9 +113,9 @@ iPhone-Größe (390 × 844), lokaler Testserver mit simuliertem Wetter (7 °C, S
 |---|---|---|
 | ![Heute zuhause](docs/screenshots/heute-zuhause.png) | ![Dabei-Auswahl](docs/screenshots/heute-unterwegs-dabei.png) | ![Vorschläge unterwegs](docs/screenshots/heute-unterwegs-vorschlaege.png) |
 
-| Einstellungen: Ortssuche | Einstellungen: Standort gewählt |
-|---|---|
-| ![Ortssuche](docs/screenshots/einstellungen-ortssuche.png) | ![Standort gewählt](docs/screenshots/einstellungen-standort-gewaehlt.png) |
+| Laufen: Garmin-Tagesvorschlag | Laufen: Detail | Einstellungen: Ortssuche | Einstellungen: Standort gewählt |
+|---|---|---|---|
+| ![Laufen-Kachel](docs/screenshots/heute-laufen-garmin.png) | ![Laufen-Detail](docs/screenshots/laufen-detail.png) | ![Ortssuche](docs/screenshots/einstellungen-ortssuche.png) | ![Standort gewählt](docs/screenshots/einstellungen-standort-gewaehlt.png) |
 
 ## Datenmodell
 

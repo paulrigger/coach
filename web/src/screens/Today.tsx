@@ -4,7 +4,7 @@ import { api, type Suggestion, type WeatherInfo } from '../lib/api.ts';
 import { confirmCarry, loadPlace, setManual, type PlaceState } from '../lib/place.ts';
 import { isPortable } from '../../../src/shared/place.ts';
 import type { DayLocation } from '../../../src/shared/types.ts';
-import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL } from '../lib/util.ts';
+import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL, RUNS_ON_LABEL } from '../lib/util.ts';
 import { wmoLabel } from '../../../src/shared/weather.ts';
 import type { SessionRecord } from '../lib/sessions.ts';
 
@@ -216,9 +216,14 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
         <button className="hero" onClick={() => open(highlight.workout!)}>
           <span className="mono label hero-label">01 / EMPFEHLUNG</span>
           <span className="display hero-title">{highlight.workout!.name}</span>
+          {highlight.workout!.runs_on && <span className="mono runs-on">{RUNS_ON_LABEL[highlight.workout!.runs_on]}</span>}
           <span className="hero-foot mono">
-            <span>{INTENSITY_BARS[highlight.workout!.intensity]} {INTENSITY_LABEL[highlight.workout!.intensity]}</span>
-            <span>{CAT_LABEL[highlight.workout!.category]} · {highlight.workout!.est_minutes} MIN</span>
+            {highlight.workout!.runs_on === 'garmin' ? (
+              <span>PACE UND DAUER: GARMIN</span>
+            ) : (<>
+              <span>{INTENSITY_BARS[highlight.workout!.intensity]} {INTENSITY_LABEL[highlight.workout!.intensity]}</span>
+              <span>{CAT_LABEL[highlight.workout!.category]} · {highlight.workout!.est_minutes} MIN</span>
+            </>)}
             <span className="go">STARTEN →</span>
           </span>
         </button>
@@ -234,8 +239,11 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
               <span className="mono dim">{String(i + 2).padStart(2, '0')}</span>
               <span className="alt-main">
                 <span className="display alt-title">{w.name}</span>
+                {w.runs_on && <span className="mono runs-on">{RUNS_ON_LABEL[w.runs_on]}</span>}
                 <span className="mono small dim">
-                  {CAT_LABEL[w.category]} · {FORMAT_LABEL[w.format]} · {w.est_minutes} MIN · {INTENSITY_BARS[w.intensity]} {INTENSITY_LABEL[w.intensity]}
+                  {w.runs_on === 'garmin'
+                    ? `${CAT_LABEL[w.category]} · PACE UND DAUER: GARMIN`
+                    : `${CAT_LABEL[w.category]} · ${FORMAT_LABEL[w.format]} · ${w.est_minutes} MIN · ${INTENSITY_BARS[w.intensity]} ${INTENSITY_LABEL[w.intensity]}`}
                 </span>
                 <span className="mono small dim">{w.equipment_ids.map(equipmentName).filter(Boolean).join(' · ') || 'EIGENGEWICHT'}</span>
               </span>

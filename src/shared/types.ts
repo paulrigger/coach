@@ -8,6 +8,8 @@ export type WorkoutLocation = 'gym' | 'home' | 'away' | 'any';
 export type EquipmentLocation = 'gym' | 'home' | 'away';
 export type WorkoutStatus = 'draft' | 'active' | 'paused';
 export type Source = 'seed' | 'manual' | 'claude';
+/** Wo das Training läuft: auf der Garmin-Uhr (Tagesvorschlag), in SmartRow, in MyWhoosh – oder null = in Coach selbst. */
+export type RunsOn = 'garmin' | 'smartrow' | 'mywhoosh';
 
 export interface Equipment {
   id: number;
@@ -65,8 +67,10 @@ export interface Workout {
   items: WorkoutItem[];
   /** Alle Geräte, die die Übungen des Workouts brauchen. */
   equipment_ids: number[];
-  /** Hinweis, wo es das gleiche Training in der Geräte-App gibt (z. B. SmartRow). */
+  /** Hinweis, wie das Training im Gerät startet (z. B. SmartRow-Preset, Garmin-Tagesvorschlag). */
   hint: string | null;
+  /** Gerät/App, auf dem das Training läuft. null = Coach führt selbst durch. */
+  runs_on: RunsOn | null;
 }
 
 export interface Bootstrap {

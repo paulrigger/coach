@@ -40,7 +40,7 @@ export function loadBootstrap(db: Db): Bootstrap {
     return {
       id: r.id, name: r.name, category: r.category, format: r.format, location: r.location, intensity: r.intensity,
       est_minutes: r.est_minutes, rounds: r.rounds, rest_between_rounds_s: r.rest_between_rounds_s,
-      status: r.status, source: r.source, hint: r.hint ?? null, created_at: r.created_at, items, equipment_ids: [...eq].sort((a, b) => a - b),
+      status: r.status, source: r.source, hint: r.hint ?? null, runs_on: r.runs_on ?? null, created_at: r.created_at, items, equipment_ids: [...eq].sort((a, b) => a - b),
     };
   });
   return { equipment, exercises, workouts };
