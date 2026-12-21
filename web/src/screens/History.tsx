@@ -49,6 +49,23 @@ export function History({ refreshKey }: { refreshKey: number }) {
     return () => { alive = false; };
   }, [refreshKey]);
 
+  const [msg, setMsg] = useState<string | null>(null);
+  /** Einheit löschen: Server (falls schon synchronisiert) und Gerät. Garmin-Aktivitäten bleiben (kommen beim Abgleich zurück). */
+  async function remove(r: Row) {
+    if (!window.confirm(`„${r.name}“ vom ${fmtDateTime(r.started_at)} löschen?\n\nDie Einheit mit allen Sätzen ist danach weg.`)) return;
+    setMsg(null);
+    try {
+      if (r.synced) {
+        try { await api.deleteSession(r.uuid); } catch (e) {
+          // 404 = auf dem Server schon weg: trotzdem lokal aufräumen
+          if (!(e instanceof Error && e.message === 'not found')) { setMsg('Löschen nur mit Verbindung möglich'); return; }
+        }
+      }
+      await store.delete(r.uuid);
+      setRows((rs) => rs.filter((x) => x.uuid !== r.uuid));
+    } catch { setMsg('Löschen fehlgeschlagen'); }
+  }
+
   const shown = day ? rows.filter((r) => viennaDay(r.started_at) === day) : rows;
   return (
     <div className="screen">
@@ -57,6 +74,7 @@ export function History({ refreshKey }: { refreshKey: number }) {
         {day ? <><span>{day.split('-').reverse().join('.')} · {shown.length}</span>
           <button className="link mono small" onClick={() => setDay(null)}>ALLE ANZEIGEN ×</button></> : <span>VERLAUF · {rows.length}</span>}
       </div>
+      {msg && <p className="pad mono small warn">{msg}</p>}
       {rows.length === 0 && <p className="pad dim">Noch keine Einheit erfasst.</p>}
       {shown.map((r) => {
         const dur = r.finished_at ? (Date.parse(r.finished_at) - Date.parse(r.started_at)) / 1000 : null;
@@ -70,6 +88,7 @@ export function History({ refreshKey }: { refreshKey: number }) {
               {r.rpe ? ` · RPE ${r.rpe}` : ''}{r.rating === 'up' ? ' · ▲' : r.rating === 'down' ? ' · ▼' : ''}
               {r.finished_at && !r.synced ? ' · NICHT SYNCHRON' : ''}
             </span>
+            {!r.garmin && <button className="link mono small danger-link" onClick={() => remove(r)}>LÖSCHEN</button>}
           </div>
         );
       })}

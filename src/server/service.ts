@@ -228,6 +228,11 @@ export function syncSessions(db: Db, sessions: SessionPayload[]): { sessions: nu
   return { sessions: sessions.length, entries };
 }
 
+/** Einheit aus dem Verlauf löschen (inkl. Satz-Einträge). false = nicht gefunden. Nur in der App, kein MCP-Werkzeug. */
+export function deleteSession(db: Db, uuid: string): boolean {
+  return db.prepare('DELETE FROM sessions WHERE uuid = ?').run(uuid).changes > 0;
+}
+
 export function listSessions(db: Db, limit = 100) {
   return db.prepare(`SELECT s.uuid, s.workout_id, s.workout_snapshot, s.started_at, s.finished_at, s.rpe, s.rating, s.note,
       (SELECT COUNT(*) FROM session_entries e WHERE e.session_id = s.id) AS entry_count,

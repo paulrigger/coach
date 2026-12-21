@@ -3,7 +3,7 @@ import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import type { Db } from './db.ts';
 import { registerAuth, type AuthConfig } from './auth.ts';
-import { lastEntries, listGarminOnly, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout } from './service.ts';
+import { lastEntries, listGarminOnly, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout, deleteSession } from './service.ts';
 import { refreshGarmin } from './garmin.ts';
 import { buildPayload, isBikeWorkout, mywhooshConfigured, uploadToMyWhoosh } from './mywhoosh.ts';
 import { getWeather } from './weather.ts';
@@ -155,6 +155,11 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   });
 
   app.get('/api/sessions', async () => listSessions(db));
+  // Verlauf: Einheit löschen (nur App). 404 = schon weg; der Client räumt dann trotzdem sein Gerät auf.
+  app.delete<{ Params: { uuid: string } }>('/api/sessions/:uuid', async (req, reply) => {
+    if (!deleteSession(db, req.params.uuid)) return reply.code(404).send({ error: 'not found' });
+    return { ok: true };
+  });
   // Verlauf: Garmin-Aktivitäten, die nicht über Coach liefen (z. B. Läufe, Ausfahrten, Studio direkt auf der Uhr).
   app.get<{ Querystring: { days?: string } }>('/api/activities', async (req) => listGarminOnly(db, Math.min(365, Math.max(1, Number(req.query.days) || 60))));
 
