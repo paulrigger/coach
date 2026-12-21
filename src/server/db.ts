@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { PAUSED_ROWING, RETIRED_RIDES, RETIRED_ROWING, RETIRED_RUNS, SEED_RIDES, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
+import { STRUCTURE_FIXES, PAUSED_ROWING, RETIRED_RIDES, RETIRED_ROWING, RETIRED_RUNS, SEED_RIDES, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
 
 export type Db = DatabaseSync;
 
@@ -14,6 +14,7 @@ export function openDb(path: string): Db {
   runningV2(db);
   rowingV2(db);
   ridesV1(db);
+  structureV1(db);
   // Tageslicht-Puffer für den Garmin-Lauf: mindestens 60 min (Garmin kann länger vorschlagen). Idempotent, läuft bei jedem Start.
   db.prepare("UPDATE workouts SET est_minutes = 60 WHERE name = 'Laufen' AND runs_on = 'garmin' AND source = 'seed' AND est_minutes < 60").run();
   return db;
@@ -318,6 +319,23 @@ function ridesV1(db: Db) {
       if (!have.has(r.workout.name)) insertWorkouts(db, [r.workout], new Map([[r.exercise, exId]]), now);
     }
     db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, now);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+/** Klarheit Sätze/Pausen: fehlende Pausen zwischen Sätzen und „je Seite“ in den Seed-Workouts nachtragen. */
+function structureV1(db: Db) {
+  const KEY = 'structure-v1';
+  if (db.prepare('SELECT 1 FROM seed_marks WHERE key = ?').get(KEY)) return;
+  db.exec('BEGIN');
+  try {
+    const upd = db.prepare(`UPDATE workout_items SET rest_s = ?, note = ?
+      WHERE position = ? AND workout_id IN (SELECT id FROM workouts WHERE name = ? AND source = 'seed')`);
+    for (const [name, pos, rest, note] of STRUCTURE_FIXES) upd.run(rest, note, pos, name);
+    db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, new Date().toISOString());
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');

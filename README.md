@@ -171,6 +171,16 @@ Morgenjob: nicht nötig, der 30-min-Abruf deckt den Morgen ab.
   `create_workout` und `create_plan` als Entwurf. Kein Lösch- oder Aktivierwerkzeug. Intern ohne Token, über Caddy nur mit `COACH_MCP_TOKEN`.
 - **Harte Einheit:** RPE ≥ 8 oder Ø-Puls ≥ 150 (≈ 89 % der Laktatschwelle 168 bpm), `src/shared/rules.ts`.
 
+## Begriffe im Ablauf (einheitlich, `src/shared/structure.ts`)
+
+- **Runde:** alle Übungen einmal nacheinander (Flow, Zirkel). Übungen direkt hintereinander, **Pause nach jeder Runde** (nicht nach der letzten).
+  Die Pause steht als eigene Zeile „↻ Pause … · dann nächste Runde“ im Ablauf.
+- **Satz:** dieselbe Übung mehrmals (Kraft, Intervalle, geführt). Kraft: **Pause nach jedem Satz**; geführt: **Pause zwischen den Sätzen**.
+  Ohne Pause steht ausdrücklich „ohne Pause“.
+- Jede Zeile: „3 Sätze × 8 Wdh. · Pause 1 min 30 s nach jedem Satz · Zone 4 · Hinweis“. Wiederholungen immer mit „Wdh.“.
+- Ablauf-Kopf in der Detailansicht, Kurzform auf Kacheln („5 Runden“, „6 Sätze“, „3 Übungen × 3 Sätze“), im Training „Satz 2/6“.
+- `structure-v1`: fehlende Pausen zwischen Sätzen und „je Seite“ in den Seed-Workouts nachgetragen.
+
 ## Ton und Ansagen im Training
 
 - Logik rein und getestet in `src/shared/voice.ts`: laufende Zeitphase (Pause, Satzpause, geführter Schritt, Station, Flow-Runde) → geplante Ansagen.

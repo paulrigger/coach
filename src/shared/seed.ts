@@ -90,7 +90,7 @@ export const SEED_WORKOUTS: WorkoutSeed[] = [
     name: 'Hyrox zuhause', category: 'hyrox', format: 'circuit', location: 'home', intensity: 'hard', est: 40, rounds: 4, rest: 120, status: 'draft',
     items: [
       { ex: 'Rudern (WaterRower)', label: 'Rudern', distance_m: 500 }, { ex: 'Swings', label: 'Kettlebell Swings', reps: 20 },
-      { ex: 'Ausfallschritte mit Kettlebell', label: 'Ausfallschritte mit Kettlebell', reps: 20, note: '20 gesamt' },
+      { ex: 'Ausfallschritte mit Kettlebell', label: 'Ausfallschritte mit Kettlebell', reps: 20, note: 'beide Beine zusammen' },
       { ex: 'Ring Rows', reps: 12 }, { ex: 'Goblet Squats', reps: 20 }, { ex: 'Kettlebell marschieren', label: 'Kettlebell halten, am Platz marschieren', duration_s: 60 },
     ],
   },
@@ -98,7 +98,7 @@ export const SEED_WORKOUTS: WorkoutSeed[] = [
     name: 'Locker zuhause', category: 'cardio', format: 'guided', location: 'home', intensity: 'easy', est: 35, status: 'draft',
     items: [
       { ex: 'Rudern (WaterRower)', label: 'Rudern locker', duration_s: 1200, zone: 'Z2' },
-      { ex: 'Terraband Pull-Aparts', reps: 15, sets: 2 }, { ex: 'Dead Hang', duration_s: 30, sets: 2 }, { ex: 'Halos (abwechselnd)', reps: 10, sets: 2, note: 'leicht' },
+      { ex: 'Terraband Pull-Aparts', reps: 15, sets: 2, rest_s: 30 }, { ex: 'Dead Hang', duration_s: 30, sets: 2, rest_s: 60 }, { ex: 'Halos (abwechselnd)', reps: 10, sets: 2, rest_s: 30, note: 'leicht' },
     ],
   },
   {
@@ -154,15 +154,15 @@ export const SEED_WORKOUTS: WorkoutSeed[] = [
   },
   {
     name: 'Mobility Hüfte und Rücken', category: 'mobility', format: 'guided', location: 'any', intensity: 'easy', est: 15, status: 'draft',
-    items: [{ ex: 'Hüftbeuger-Dehnung', duration_s: 40, sets: 2 }, { ex: 'Cat-Cow', reps: 10, sets: 2 }],
+    items: [{ ex: 'Hüftbeuger-Dehnung', duration_s: 40, sets: 2, note: '1. Satz links, 2. Satz rechts' }, { ex: 'Cat-Cow', reps: 10, sets: 2, rest_s: 20 }],
   },
   {
     name: 'Mobility Schulter', category: 'mobility', format: 'guided', location: 'home', intensity: 'easy', est: 15, status: 'draft',
-    items: [{ ex: 'Terraband Pull-Aparts', reps: 15, sets: 2 }, { ex: 'Dead Hang', duration_s: 30, sets: 2 }],
+    items: [{ ex: 'Terraband Pull-Aparts', reps: 15, sets: 2, rest_s: 30 }, { ex: 'Dead Hang', duration_s: 30, sets: 2, rest_s: 60 }],
   },
   {
     name: 'Mobility Abend', category: 'mobility', format: 'guided', location: 'any', intensity: 'easy', est: 20, status: 'draft',
-    items: [{ ex: 'Hüftbeuger-Dehnung', duration_s: 60, sets: 1 }, { ex: 'Cat-Cow', reps: 10, sets: 2 }, { ex: 'Dead Hang', duration_s: 30, sets: 1 }],
+    items: [{ ex: 'Hüftbeuger-Dehnung', duration_s: 60, sets: 1, note: '30 s je Seite' }, { ex: 'Cat-Cow', reps: 10, sets: 2, rest_s: 20 }, { ex: 'Dead Hang', duration_s: 30, sets: 1 }],
   },
 ];
 
@@ -179,11 +179,11 @@ export const SEED_ROWING: WorkoutSeed[] = [
   },
   {
     name: 'Rudern 5 × 2:00', category: 'rowing', runsOn: 'smartrow', hint: "Exakt in SmartRow: Intermediate › 04 „02:00 on / 01:00 rest (x5)“.", format: 'guided', location: 'home', intensity: 'moderate', est: 20, status: 'active',
-    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 2:00 zügig', duration_s: 120, sets: 5, rest_s: 60, zone: 'Z4', note: '24–26 Schläge/min, Pause 1:00 locker rudern' }],
+    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 2:00 zügig', duration_s: 120, sets: 5, rest_s: 60, zone: 'Z4', note: '24–26 Schläge/min, in der Pause locker weiterrudern' }],
   },
   {
     name: 'Rudern Hoch Aerob 6 × 2:30', category: 'rowing', runsOn: 'smartrow', hint: "Exakt in SmartRow: Intermediate › 03 „02:30 / 01:00 min rest (x6)“.", format: 'guided', location: 'home', intensity: 'moderate', est: 30, status: 'active',
-    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 2:30 hart', duration_s: 150, sets: 6, rest_s: 60, zone: 'Z4', note: '24–26 Schläge/min, Pause 1:00 locker rudern' }],
+    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern 2:30 hart', duration_s: 150, sets: 6, rest_s: 60, zone: 'Z4', note: '24–26 Schläge/min, in der Pause locker weiterrudern' }],
   },
   {
     name: 'Rudern 6 × 500 m', category: 'rowing', runsOn: 'smartrow', hint: "Exakt in SmartRow: SR Favorites › 05 „500m / 01:00 rest (x6)“.", format: 'guided', location: 'home', intensity: 'hard', est: 22, status: 'active',
@@ -246,3 +246,15 @@ export const SEED_RIDES: { bike: 'road' | 'gravel' | 'mtb'; exercise: string; wo
 ];
 /** Frühere Rad-Einheit mit Vorgabe (40 min Z2), widerspricht „Ausfahrt ist Ausfahrt“. */
 export const RETIRED_RIDES = ['Gravel locker unterwegs'];
+
+/** Klarheit Sätze/Pausen (db.ts „structure-v1“): fehlende Pausen zwischen Sätzen und „je Seite“ in bestehende Datenbanken.
+ *  [Workout, Position, rest_s, note] – nur Seed-Workouts. */
+export const STRUCTURE_FIXES: [string, number, number | null, string | null][] = [
+  ['Locker zuhause', 2, 30, null], ['Locker zuhause', 3, 60, null], ['Locker zuhause', 4, 30, 'leicht'],
+  ['Mobility Hüfte und Rücken', 1, null, '1. Satz links, 2. Satz rechts'], ['Mobility Hüfte und Rücken', 2, 20, null],
+  ['Mobility Schulter', 1, 30, null], ['Mobility Schulter', 2, 60, null],
+  ['Mobility Abend', 1, null, '30 s je Seite'], ['Mobility Abend', 2, 20, null],
+  ['Hyrox zuhause', 3, null, 'beide Beine zusammen'],
+  ['Rudern 5 × 2:00', 1, 60, '24–26 Schläge/min, in der Pause locker weiterrudern'],
+  ['Rudern Hoch Aerob 6 × 2:30', 1, 60, '24–26 Schläge/min, in der Pause locker weiterrudern'],
+];

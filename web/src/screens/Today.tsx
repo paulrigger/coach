@@ -6,6 +6,7 @@ import { isPortable } from '../../../src/shared/place.ts';
 import type { DayLocation } from '../../../src/shared/types.ts';
 import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL, RUNS_ON_LABEL } from '../lib/util.ts';
 import { wmoLabel } from '../../../src/shared/weather.ts';
+import { structureShort } from '../../../src/shared/structure.ts';
 import { RainIcon, SunsetIcon, sunsetShort, WxIcon } from '../lib/wx.tsx';
 import type { SessionRecord } from '../lib/sessions.ts';
 
@@ -133,7 +134,7 @@ function metaText(w: Workout, wx: WeatherInfo | null, withCat = true): string {
   const light = w.location === 'away' ? lightUntil(wx) : null;
   const base = w.runs_on === 'garmin' ? `${withCat ? `${CAT_LABEL[w.category]} · ` : ''}PACE UND DAUER: GARMIN`
     : w.runs_on === 'free' ? 'AUSFAHRT'
-    : `${CAT_LABEL[w.category]} · ${FORMAT_LABEL[w.format]} · ${w.est_minutes} MIN · ${INTENSITY_BARS[w.intensity]} ${INTENSITY_LABEL[w.intensity]}`;
+    : `${CAT_LABEL[w.category]} · ${structureShort(w).toUpperCase() || FORMAT_LABEL[w.format]} · ${w.est_minutes} MIN · ${INTENSITY_BARS[w.intensity]} ${INTENSITY_LABEL[w.intensity]}`;
   return light ? `${base} · LICHT BIS ${light}` : base;
 }
 
@@ -274,7 +275,7 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
               <span>{metaText(highlight.workout!, wx, false)}</span>
             ) : (<>
               <span>{INTENSITY_BARS[highlight.workout!.intensity]} {INTENSITY_LABEL[highlight.workout!.intensity]}</span>
-              <span>{CAT_LABEL[highlight.workout!.category]} · {highlight.workout!.est_minutes} MIN</span>
+              <span>{[CAT_LABEL[highlight.workout!.category], structureShort(highlight.workout!).toUpperCase(), `${highlight.workout!.est_minutes} MIN`].filter(Boolean).join(' · ')}</span>
             </>)}
             <span className="go">STARTEN →</span>
           </span>

@@ -4,7 +4,8 @@ import { api } from '../lib/api.ts';
 import { newSession, saveRec } from '../lib/sessions.ts';
 import { unlockAudio } from '../lib/device.ts';
 import { CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL, RUNS_ON_LABEL } from '../lib/util.ts';
-import { fmtDuration, itemName, planLine } from '../../../src/shared/format.ts';
+import { itemName } from '../../../src/shared/format.ts';
+import { itemLine, roundPauseLine, structureLine, structureShort } from '../../../src/shared/structure.ts';
 import { CueSheet } from './CueSheet.tsx';
 import { exportToFile, ImportPanel, PlansSection } from './Transfer.tsx';
 import type { Exercise } from '../../../src/shared/types.ts';
@@ -82,7 +83,7 @@ export function WorkoutList({ boot, open, onChanged }: ListProps) {
               <div key={w.id} className={`wrow ${miss.length ? 'dimmed' : ''}`}>
                 <button className="wrow-main" onClick={() => open(w)}>
                   <span className="display wrow-title">{w.name}</span>
-                  <span className="mono small dim">{CAT_LABEL[w.category]} · {FORMAT_LABEL[w.format]} · {w.est_minutes} MIN · {INTENSITY_BARS[w.intensity]} {INTENSITY_LABEL[w.intensity]}</span>
+                  <span className="mono small dim">{CAT_LABEL[w.category]} · {structureShort(w).toUpperCase() || FORMAT_LABEL[w.format]} · {w.est_minutes} MIN · {INTENSITY_BARS[w.intensity]} {INTENSITY_LABEL[w.intensity]}</span>
                   {miss.length > 0 && <span className="mono small warn">FEHLT: {miss.join(', ')}</span>}
                   {w.items.length === 0 && <span className="mono small dim">PLATZHALTER · OHNE ÜBUNGEN</span>}
                 </button>
@@ -150,13 +151,7 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
       <h1 className="display huge">{w.name}</h1>
       <p className="mono small">{w.runs_on === 'garmin' ? 'PACE UND DAUER: GARMIN' : w.runs_on === 'free' ? 'AUSFAHRT · OHNE VORGABEN' : `${INTENSITY_BARS[w.intensity]} ${INTENSITY_LABEL[w.intensity]} · ${w.est_minutes} MIN`}
       </p>
-      {(w.rounds || w.rest_between_rounds_s) && (
-        <p className="rounds mono">
-          {w.rounds ? `${w.rounds} RUNDEN` : ''}
-          {w.rounds && w.rest_between_rounds_s ? ' · ' : ''}
-          {w.rest_between_rounds_s ? `PAUSE ZWISCHEN DEN RUNDEN ${fmtDuration(w.rest_between_rounds_s).toUpperCase()}` : ''}
-        </p>
-      )}
+      <p className="rounds mono"><span className="dim">ABLAUF · </span>{structureLine(w).toUpperCase()}</p>
       {w.hint && <p className="mono small hint">{w.runs_on ? `${RUNS_ON_LABEL[w.runs_on]} · ` : ''}{w.hint}</p>}
       <p className="mono small dim">GERÄTE: {w.equipment_ids.map(eqName).filter(Boolean).join(' · ') || 'EIGENGEWICHT'}</p>
       {missing.length > 0 && <p className="mono small warn">FEHLT GERADE: {missing.join(', ')} · STARTEN IST TROTZDEM MÖGLICH</p>}
@@ -179,10 +174,16 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
               <button className="plan-name" onClick={() => openItem(it.position)}>
                 {itemName(it, names)}
               </button>
-              <span className="mono small plan-target">{planLine(it)}</span>
+              <span className="mono small plan-target">{itemLine(w, it)}</span>
             </span>
           </li>
         ))}
+        {w.items.length > 0 && roundPauseLine(w) && (
+          <li className="plan-pause">
+            <span className="mono dim">↻</span>
+            <span className="mono small">{roundPauseLine(w)!.toUpperCase()}</span>
+          </li>
+        )}
       </ol>
       <button className="btn btn-paper btn-xl" onClick={start} disabled={w.items.length === 0}>TRAINING STARTEN →</button>
       {w.category === 'cardio' && w.runs_on !== 'garmin' && w.runs_on !== 'free'

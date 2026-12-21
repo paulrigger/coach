@@ -305,3 +305,20 @@ test('export round-trips: exported workouts validate against an empty database c
   const r = validateTransfer(payload, { exercises: [], equipment: eq, workouts: [], plans: [] });
   assert.deepEqual(r.errors, []);
 });
+
+test('structure-v1: sets have explicit pauses and sides are named, also when migrating an old database', async () => {
+  const d2 = mkdtempSync(join(tmpdir(), 'coach-struct-'));
+  const path = join(d2, 's.db');
+  const db2 = openDb(path);
+  db2.exec("DELETE FROM seed_marks WHERE key = 'structure-v1'");
+  db2.exec("UPDATE workout_items SET rest_s = NULL, note = NULL WHERE workout_id IN (SELECT id FROM workouts WHERE name IN ('Locker zuhause', 'Mobility Schulter'))");
+  db2.close();
+  const db3 = openDb(path);
+  const rows = db3.prepare(`SELECT w.name, i.position, i.sets, i.rest_s, i.note FROM workout_items i JOIN workouts w ON w.id = i.workout_id
+    WHERE w.name IN ('Locker zuhause', 'Mobility Schulter', 'Mobility Hüfte und Rücken') ORDER BY w.name, i.position`).all() as any[];
+  db3.close();
+  rmSync(d2, { recursive: true, force: true });
+  // Jede Übung mit mehreren Sätzen hat eine Pause oder einen Seiten-Hinweis
+  for (const r of rows.filter((x) => (x.sets ?? 1) > 1)) assert.ok(r.rest_s || r.note, `${r.name} #${r.position}`);
+  assert.equal(rows.find((r) => r.name === 'Locker zuhause' && r.position === 4).note, 'leicht');
+});

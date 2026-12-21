@@ -458,9 +458,16 @@ function GuidedView({ steps, rec, now, onCue, onDone, onSkip, onBack, onPause }:
   if (finished) return <div className="guided"><p className="mono label">ALLE SCHRITTE FERTIG</p></div>;
   const elapsedInStep = p.elapsedS + (paused ? 0 : (now - p.runningSince!) / 1000);
   const remaining = s?.durationS != null ? Math.max(0, s.durationS - elapsedInStep) : null;
+  // Satzzähler: „SATZ 2/6“, in der Pause „PAUSE · DANACH SATZ 3/6“ (nur wenn die Übung mehrere Sätze hat).
+  const satz = (st: Step | undefined) => {
+    if (!st) return '';
+    const total = (steps as Step[]).filter((x) => x.position === st.position && !x.rest).length;
+    if (st.rest) return ` · PAUSE · DANACH SATZ ${st.set + 1}/${total}`;
+    return total > 1 ? ` · SATZ ${st.set}/${total}` : '';
+  };
   return (
     <div className="guided">
-      <div className="mono dim small">SCHRITT {p.index + 1}/{steps.length}{s?.rest ? ' · PAUSE' : ''}{paused ? ' · PAUSIERT' : ''}</div>
+      <div className="mono dim small">SCHRITT {p.index + 1}/{steps.length}{satz(s)}{paused ? ' · PAUSIERT' : ''}</div>
       <button className="guided-name display" onClick={() => s && onCue(s.position)}>{s?.name}</button>
       {s?.targetZone && <div className="mono label">ZONE {s.targetZone}</div>}
       {remaining !== null ? (
