@@ -1,24 +1,23 @@
 // Wetter für Draußen-Einheiten: Open-Meteo (gratis, ohne Schlüssel), dieselbe Quelle wie die Smarthome-App.
-// Standort nur aus der .env (FORECAST_LAT / FORECAST_LON, gleiche Namen wie in Smarthome), nie im Repo.
+// Standort aus den Einstellungen (settings.ts: App-Einstellung > FORECAST_LAT/LON aus der .env > Lustenau).
 import type { WeatherNow } from '../shared/weather.ts';
 
 const CACHE_MS = 30 * 60_000;
-let cache: { at: number; data: WeatherNow } | null = null;
+const cache = new Map<string, { at: number; data: WeatherNow }>();
 
-export const weatherConfigured = () => !!process.env.FORECAST_LAT && !!process.env.FORECAST_LON;
-
-/** Aktuelles Wetter plus Sonnenauf-/untergang. Fehler → null (nie werfen, die App läuft weiter). */
-export async function getWeather(nowMs = Date.now()): Promise<WeatherNow | null> {
-  if (!weatherConfigured()) return null;
-  if (cache && nowMs - cache.at < CACHE_MS) return cache.data;
-  const lat = process.env.FORECAST_LAT;
-  const lon = process.env.FORECAST_LON;
+/** Aktuelles Wetter plus Sonnenauf-/untergang am Ort. Fehler → letzter Stand oder null (nie werfen). */
+export async function getWeather(place: { lat: number; lon: number }, nowMs = Date.now()): Promise<WeatherNow | null> {
+  if (process.env.WEATHER === '0') return null; // Tests und Betrieb ohne Netz
+  const { lat, lon } = place;
+  const key = `${lat},${lon}`;
+  const hit = cache.get(key);
+  if (hit && nowMs - hit.at < CACHE_MS) return hit.data;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
     '&current=temperature_2m,weather_code,wind_speed_10m,precipitation' +
     '&hourly=precipitation_probability&daily=sunrise,sunset&forecast_days=1&timeformat=unixtime&timezone=Europe%2FVienna';
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return cache?.data ?? null;
+    if (!res.ok) return hit?.data ?? null;
     const j = (await res.json()) as {
       current: { temperature_2m: number; weather_code: number; wind_speed_10m: number; precipitation: number };
       hourly: { time: number[]; precipitation_probability: number[] };
@@ -36,9 +35,9 @@ export async function getWeather(nowMs = Date.now()): Promise<WeatherNow | null>
       sunriseMs: j.daily.sunrise[0] * 1000,
       sunsetMs: j.daily.sunset[0] * 1000,
     };
-    cache = { at: nowMs, data };
+    cache.set(key, { at: nowMs, data });
     return data;
   } catch {
-    return cache?.data ?? null;
+    return hit?.data ?? null;
   }
 }

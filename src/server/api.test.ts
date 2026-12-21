@@ -11,6 +11,7 @@ import type { SessionPayload, Workout } from '../shared/types.ts';
 
 // Tests laufen ohne Heimnetz: kein Garmin-Abruf.
 process.env.GARMIN = '0';
+process.env.WEATHER = '0';
 
 let db: Db;
 let app: FastifyInstance;
@@ -93,4 +94,59 @@ test('a finished session counts as hard when RPE >= 8 and blocks hard suggestion
   const body = r.json();
   assert.equal(body.level, 'moderate');
   assert.ok(body.cards.every((c: any) => !(c.highlighted && c.workout?.intensity === 'hard')));
+});
+
+test('where: private network or no proxy counts as home, a foreign public IP does not', async () => {
+  const lan = await app.inject({ method: 'GET', url: '/api/where', headers: { cookie: cookie(), 'x-forwarded-for': '10.0.0.17' } });
+  assert.equal(lan.json().home, true);
+  const mobile = await app.inject({ method: 'GET', url: '/api/where', headers: { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' } });
+  assert.equal(mobile.json().home, false);
+  process.env.HOME_IPS = '1.2.3.4';
+  const same = await app.inject({ method: 'GET', url: '/api/where', headers: { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' } });
+  assert.equal(same.json().home, true);
+  delete process.env.HOME_IPS;
+});
+
+test('weather place: Lustenau by default, changeable in settings, bad input rejected', async () => {
+  const hdr = { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' };
+  const d = (await app.inject({ method: 'GET', url: '/api/settings', headers: hdr })).json();
+  assert.equal(d.weatherPlace.name, 'Lustenau');
+  assert.equal(d.weatherPlace.source, 'default');
+  const bad = await app.inject({ method: 'PUT', url: '/api/settings/weather-place', headers: hdr, payload: { name: 'X', lat: 123, lon: 9 } });
+  assert.equal(bad.statusCode, 400);
+  const ok = await app.inject({ method: 'PUT', url: '/api/settings/weather-place', headers: hdr, payload: { name: 'Dornbirn', lat: 47.41427, lon: 9.74196 } });
+  assert.deepEqual(ok.json().weatherPlace, { name: 'Dornbirn', lat: 47.4143, lon: 9.742, source: 'setting' });
+  const w = (await app.inject({ method: 'GET', url: '/api/weather', headers: hdr })).json();
+  assert.equal(w.place.name, 'Dornbirn');
+});
+
+test('running seed: Laufschuhe exist and both runs need them', async () => {
+  const b = await boot();
+  const shoes = b.equipment.find((e) => e.name === 'Laufschuhe')!;
+  assert.equal(shoes.location, 'away');
+  for (const name of ['Lauf locker 30 min', 'Lauf Fahrtspiel 6 × 1 min']) {
+    const w = b.workouts.find((x) => x.name === name)!;
+    assert.equal(w.status, 'active');
+    assert.deepEqual(w.equipment_ids, [shoes.id]);
+  }
+});
+
+test('away: only workouts for what I carry; home equipment like the rower never shows', async () => {
+  const b = await boot();
+  const kb = b.equipment.find((e) => e.name === 'Kettlebells')!.id;
+  const hdr = { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' };
+  const get = async (carry: number[]) => (await app.inject({ method: 'GET', url: `/api/suggestions?location=away&reroll=1&carry=${carry.join(',')}`, headers: hdr })).json();
+  const none = await get([]);
+  assert.ok(none.cards.every((c: any) => c.workout.equipment_ids.length === 0));
+  const basis = b.workouts.find((w) => w.name === 'KB Basis')!.id;
+  await app.inject({ method: 'PUT', url: `/api/workouts/${basis}`, headers: hdr, payload: { status: 'active' } });
+  const withKb = await get([kb]);
+  assert.ok(withKb.cards.some((c: any) => c.workout.equipment_ids.includes(kb)));
+  assert.ok(withKb.cards.every((c: any) => c.workout.equipment_ids.every((id: number) => id === kb)));
+  // Laufschuhe dabei, aber kein Wetter (WEATHER=0): Draußen-Läufe kommen nicht.
+  const shoes = b.equipment.find((e) => e.name === 'Laufschuhe')!.id;
+  const run = await get([shoes]);
+  assert.ok(run.cards.every((c: any) => !c.workout.name.startsWith('Lauf ')));
+  const bad = await app.inject({ method: 'GET', url: '/api/suggestions?location=away&carry=abc', headers: hdr });
+  assert.equal(bad.statusCode, 400);
 });

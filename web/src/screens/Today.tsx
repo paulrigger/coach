@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { Bootstrap, Workout } from '../../../src/shared/types.ts';
 import { api, type Suggestion, type WeatherInfo } from '../lib/api.ts';
+import { confirmCarry, loadPlace, setManual, type PlaceState } from '../lib/place.ts';
+import { isPortable } from '../../../src/shared/place.ts';
+import type { DayLocation } from '../../../src/shared/types.ts';
 import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL } from '../lib/util.ts';
 import { wmoLabel } from '../../../src/shared/weather.ts';
 import type { SessionRecord } from '../lib/sessions.ts';
@@ -11,6 +14,7 @@ interface Props {
   resume: SessionRecord | null;
   onResume: () => void;
   refreshKey: number;
+  wx: WeatherInfo | null;
 }
 
 /** Belastungsfokus aus Garmin: Ist-Last je Stufe gegen den Zielbereich (4 Wochen). */
@@ -75,26 +79,80 @@ function WeatherPanel({ wx }: { wx: WeatherInfo }) {
         <span className="display weather-temp">{Math.round(d.tempC)}°</span>
         <span className="mono weather-desc">{wl.label}<br />WIND {Math.round(d.windKmh)} KM/H · REGEN {d.precipProbPct} %</span>
       </div>
-      <div className="weather-light mono">SONNENUNTERGANG {clock(d.sunsetMs)} · {light}</div>
+      <div className="weather-light mono">{wx.place.name.toUpperCase()} · SONNENUNTERGANG {clock(d.sunsetMs)} · {light}</div>
       <div className="weather-verdict mono">{ok ? 'DRAUSSEN OK' : `DRAUSSEN NEIN · ${wx.outdoor.reasons.join(' · ').toUpperCase()}`}</div>
     </section>
   );
 }
 
-/** Vorschläge hängen nur noch an den aktiven Geräten, nicht am Ort. */
-const SUGGEST_LOCATION = 'home' as const;
+const LOC_LABEL: Record<DayLocation, string> = { home: 'ZUHAUSE', away: 'UNTERWEGS', studio: 'STUDIO' };
 
-export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
+/** Ort umschalten. Unter dem Umschalter steht, woher der Ort kommt (Heimnetz erkannt oder von Hand). */
+function LocationBar({ place, onPick }: { place: PlaceState; onPick: (l: DayLocation | 'auto') => void }) {
+  const how = place.how === 'manual' ? 'HEUTE VON HAND GEWÄHLT' : place.how === 'offline' ? 'OFFLINE · LETZTER STAND'
+    : place.location === 'home' ? 'HEIMNETZ ERKANNT' : 'NICHT IM HEIMNETZ';
+  return (
+    <>
+      <div className="loc-switch" role="group" aria-label="Ort">
+        {(['home', 'away', 'studio'] as const).map((l) => (
+          <button key={l} className={place.location === l ? 'on' : ''} aria-pressed={place.location === l} onClick={() => onPick(l)}>{LOC_LABEL[l]}</button>
+        ))}
+      </div>
+      <div className="loc-how mono small dim">
+        <span>{how}</span>
+        {place.how === 'manual' && <button className="link small" onClick={() => onPick('auto')}>AUTOMATISCH</button>}
+      </div>
+    </>
+  );
+}
+
+/** Kleine Aufforderung unterwegs: Was habe ich dabei? Ohne Auswahl = nur Eigengewicht. */
+function CarryPrompt({ boot, initial, confirmed, onDone, onEdit }: {
+  boot: Props['boot']; initial: number[]; confirmed: boolean; onDone: (ids: number[]) => void; onEdit: () => void;
+}) {
+  const portable = boot.equipment.filter((e) => e.active && isPortable(e));
+  const [sel, setSel] = useState<number[]>(initial.filter((id) => portable.some((e) => e.id === id)));
+  if (confirmed) {
+    const names = portable.filter((e) => initial.includes(e.id)).map((e) => e.name.toUpperCase());
+    return (
+      <div className="carry-line mono small">
+        <span>DABEI: {names.length ? names.join(' · ') : 'NUR EIGENGEWICHT'}</span>
+        <button className="link small" onClick={onEdit}>ÄNDERN</button>
+      </div>
+    );
+  }
+  const toggle = (id: number) => setSel((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
+  return (
+    <section className="carry-prompt" aria-label="Was hast du dabei?">
+      <span className="mono label">UNTERWEGS · WAS HAST DU DABEI?</span>
+      <div className="carry-chips">
+        {portable.map((e) => (
+          <button key={e.id} className={`chip ${sel.includes(e.id) ? 'on' : ''}`} aria-pressed={sel.includes(e.id)} onClick={() => toggle(e.id)}>
+            {e.name}
+          </button>
+        ))}
+      </div>
+      <button className="btn btn-paper" onClick={() => onDone(sel)}>{sel.length ? 'VORSCHLÄGE ZEIGEN →' : 'NUR EIGENGEWICHT →'}</button>
+    </section>
+  );
+}
+
+export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
   const [s, setS] = useState<Suggestion | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [wx, setWx] = useState<WeatherInfo | null>(null);
+  const [place, setPlace] = useState<PlaceState | null>(null);
 
-  const load = async (reroll = false) => {
+  // Unterwegs erst nach der Dabei-Auswahl Vorschläge holen.
+  const needsCarry = (p: PlaceState) => p.location === 'away' && !p.carryConfirmed;
+  const carryFor = (p: PlaceState) => (p.location === 'home' ? [] : p.carry);
+
+  const load = async (reroll = false, p: PlaceState | null = place) => {
+    if (!p || needsCarry(p)) { setS(null); return; }
     setBusy(true);
     setErr(null);
     try {
-      setS(await api.suggestions(SUGGEST_LOCATION, reroll));
+      setS(await api.suggestions(p.location, reroll, carryFor(p)));
     } catch (e) {
       setErr(e instanceof Error && e.message !== 'offline' ? e.message : 'Keine Verbindung und kein Vorschlag auf dem Gerät');
     } finally {
@@ -103,10 +161,23 @@ export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
   };
 
   useEffect(() => {
-    void load(false);
-    api.weather().then(setWx).catch(() => setWx(null));
+    void loadPlace().then((p) => { setPlace(p); void load(false, p); });
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [refreshKey]);
+
+  const pick = async (l: DayLocation | 'auto') => {
+    await setManual(l);
+    const p = await loadPlace();
+    setPlace(p);
+    void load(false, p);
+  };
+  const doneCarry = async (ids: number[]) => {
+    await confirmCarry(ids);
+    const p = { ...place!, carry: ids, carryConfirmed: true };
+    setPlace(p);
+    void load(false, p);
+  };
+  const editCarry = () => { setPlace({ ...place!, carryConfirmed: false }); setS(null); };
 
   const highlight = s?.cards.find((c) => c.highlighted);
   const others = s?.cards.filter((c) => !c.highlighted) ?? [];
@@ -115,6 +186,10 @@ export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
 
   return (
     <div className="screen today">
+      {place && <div className="place-block"><LocationBar place={place} onPick={pick} />
+        {place.location === 'away' && (
+          <CarryPrompt key={String(place.carryConfirmed)} boot={boot} initial={place.carry} confirmed={place.carryConfirmed} onDone={doneCarry} onEdit={editCarry} />
+        )}</div>}
       {s && <GarminPanel s={s} cachedNote={boot.cached || s.cached ? 'OFFLINE · STAND VOM GERÄT' : ''} />}
       {wx && <WeatherPanel wx={wx} />}
 
@@ -128,7 +203,9 @@ export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
       {err && <p className="pad mono small warn">{err}</p>}
 
       {s && s.cards.length === 0 && (
-        <p className="pad">Heute passt nichts. Prüfe die Geräte unter Einstellungen, oder lege einen Entwurf unter Workouts „Neu“ aktiv.</p>
+        <p className="pad">{place?.location === 'away'
+          ? 'Unterwegs passt nichts. Wähle mehr unter „Dabei“, oder aktiviere unter Workouts eine Einheit mit Eigengewicht.'
+          : 'Heute passt nichts. Prüfe die Geräte unter Einstellungen, oder lege einen Entwurf unter Workouts „Neu“ aktiv.'}</p>
       )}
 
       {s && s.level === 'pause' && (
@@ -169,7 +246,7 @@ export function Today({ boot, open, resume, onResume, refreshKey }: Props) {
         })}
       </div>
 
-      <button className="link mono reroll" onClick={() => load(true)} disabled={busy}>↻ ANDERE VORSCHLÄGE</button>
+      {s && <button className="link mono reroll" onClick={() => load(true)} disabled={busy}>↻ ANDERE VORSCHLÄGE</button>}
     </div>
   );
 }

@@ -6,8 +6,12 @@ import { kv } from './idb.ts';
 export class AuthError extends Error {}
 export class OfflineError extends Error {}
 
+export interface WeatherPlace { name: string; lat: number; lon: number; source: 'setting' | 'env' | 'default' }
+export interface GeoResult { name: string; detail: string; lat: number; lon: number }
+
 export interface WeatherInfo {
   configured: boolean;
+  place: WeatherPlace;
   data: WeatherNow | null;
   outdoor: OutdoorVerdict;
 }
@@ -68,11 +72,12 @@ export const api = {
     return call<WeatherInfo>('GET', '/api/weather');
   },
 
-  async suggestions(location: DayLocation, reroll = false): Promise<Suggestion> {
+  async suggestions(location: DayLocation, reroll = false, carry: number[] = []): Promise<Suggestion> {
     const key = `suggestions:${location}`;
     try {
       // Serverseitiges Tages-Cache-Flag ist kein Offline-Hinweis: nur das Gerät setzt cached bei Offline.
-      const s = { ...(await call<Suggestion>('GET', `/api/suggestions?location=${location}${reroll ? '&reroll=1' : ''}`)), cached: false };
+      const q = `location=${location}${reroll ? '&reroll=1' : ''}${carry.length ? `&carry=${carry.join(',')}` : ''}`;
+      const s = { ...(await call<Suggestion>('GET', `/api/suggestions?${q}`)), cached: false };
       await kv.set(key, s);
       return s;
     } catch (e) {
@@ -83,6 +88,11 @@ export const api = {
       throw e;
     }
   },
+
+  where: () => call<{ home: boolean }>('GET', '/api/where'),
+  settings: () => call<{ weatherPlace: WeatherPlace }>('GET', '/api/settings'),
+  setWeatherPlace: (p: { name: string; lat: number; lon: number }) => call<{ weatherPlace: WeatherPlace }>('PUT', '/api/settings/weather-place', p),
+  geocode: (q: string) => call<{ results: GeoResult[] }>('GET', `/api/geocode?q=${encodeURIComponent(q)}`),
 
   syncSessions: (sessions: SessionPayload[]) => call<{ sessions: number; entries: number }>('POST', '/api/sessions/sync', { sessions }),
   listServerSessions: () => call<{ uuid: string; workout_snapshot: Workout; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null }[]>('GET', '/api/sessions'),

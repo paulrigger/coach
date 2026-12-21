@@ -6,7 +6,9 @@ import { registerAuth, type AuthConfig } from './auth.ts';
 import { lastEntries, listSessions, loadBootstrap, suggestions, syncSessions } from './service.ts';
 import { refreshGarmin } from './garmin.ts';
 import { buildPayload, isBikeWorkout, mywhooshConfigured, uploadToMyWhoosh } from './mywhoosh.ts';
-import { getWeather, weatherConfigured } from './weather.ts';
+import { getWeather } from './weather.ts';
+import { geocode, getWeatherPlace, setWeatherPlace, validPlace } from './settings.ts';
+import { whereIs } from './where.ts';
 import { outdoorCheck } from '../shared/weather.ts';
 import type { DayLocation, SessionPayload } from '../shared/types.ts';
 
@@ -77,20 +79,40 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
     return { ok: true };
   });
 
-  app.get<{ Querystring: { location?: string; reroll?: string } }>('/api/suggestions', async (req, reply) => {
+  app.get<{ Querystring: { location?: string; reroll?: string; carry?: string } }>('/api/suggestions', async (req, reply) => {
     const location = (req.query.location ?? 'home') as DayLocation;
     if (!LOCATIONS.includes(location)) return reply.code(400).send({ error: 'bad location' });
+    const carry = (req.query.carry ?? '').split(',').filter(Boolean).map(Number);
+    if (carry.some((n) => !Number.isInteger(n) || n <= 0)) return reply.code(400).send({ error: 'bad carry' });
     // Frische Garmin-Werte vor der Empfehlung, höchstens 8 s warten (sonst mit dem Cache rechnen).
     await Promise.race([refreshGarmin(db).catch(() => null), new Promise((r) => setTimeout(r, 8000))]);
-    const weather = await getWeather();
-    return suggestions(db, { location, reroll: req.query.reroll === '1', weather });
+    const weather = await getWeather(getWeatherPlace(db));
+    return suggestions(db, { location, carry, reroll: req.query.reroll === '1', weather });
   });
 
-  // Wetter für die Anzeige (Heute) und die Draußen-Regel.
+  // Wetter für die Anzeige (Kopfzeile, Heute) und die Draußen-Regel.
   app.get('/api/weather', async () => {
-    const data = await getWeather();
-    return { configured: weatherConfigured(), data, outdoor: outdoorCheck(data, Date.now(), 30) };
+    const place = getWeatherPlace(db);
+    const data = await getWeather(place);
+    return { configured: true, place, data, outdoor: outdoorCheck(data, Date.now(), 30) };
   });
+
+  // Bin ich im Heimnetz? Vergleicht die Absender-IP mit privaten Netzen und der IP der DDNS-Adresse.
+  app.get('/api/where', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { home } = await whereIs(req);
+    return { home };
+  });
+
+  app.get('/api/settings', async () => ({ weatherPlace: getWeatherPlace(db) }));
+
+  app.put<{ Body: { name?: unknown; lat?: unknown; lon?: unknown } }>('/api/settings/weather-place', async (req, reply) => {
+    if (!validPlace(req.body)) return reply.code(400).send({ error: 'name, lat, lon required' });
+    setWeatherPlace(db, req.body);
+    return { weatherPlace: getWeatherPlace(db) };
+  });
+
+  app.get<{ Querystring: { q?: string } }>('/api/geocode', async (req) => ({ results: await geocode(req.query.q ?? '') }));
 
   app.get('/api/sessions', async () => listSessions(db));
 

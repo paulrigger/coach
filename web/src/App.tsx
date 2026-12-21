@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Bootstrap, Workout } from '../../src/shared/types.ts';
-import { api, AuthError } from './lib/api.ts';
+import { api, AuthError, type WeatherInfo } from './lib/api.ts';
+import { WeatherChips } from './lib/wx.tsx';
 import { activeSessions, flushSync, type SessionRecord } from './lib/sessions.ts';
 import { Login } from './screens/Login.tsx';
 import { Today } from './screens/Today.tsx';
@@ -28,6 +29,7 @@ export function App() {
   const [tick, setTick] = useState(0);
   const [pending, setPending] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
+  const [wx, setWx] = useState<WeatherInfo | null>(null);
 
   const loadBoot = useCallback(async () => {
     try {
@@ -72,6 +74,15 @@ export function App() {
     return () => { clearInterval(id); window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, [auth, refreshResume]);
 
+  // Wetter für Kopfzeile und Heute: beim Start, alle 15 min und nach Änderungen (z. B. neuer Standort).
+  useEffect(() => {
+    if (auth !== 'ok') return;
+    const get = () => api.weather().then(setWx).catch(() => {});
+    void get();
+    const id = setInterval(get, 15 * 60_000);
+    return () => clearInterval(id);
+  }, [auth, tick]);
+
   const changed = () => { setTick((t) => t + 1); void refreshResume(); };
   const reloadBoot = () => { void loadBoot().then(changed); };
 
@@ -96,12 +107,15 @@ export function App() {
     <div className="app">
       <div className="topline mono small">
         <span>{online && !boot.cached ? 'ONLINE' : 'OFFLINE'}{pending ? ` · ${pending} NICHT SYNCHRON` : ''}</span>
-        <button className="link mono" onClick={() => setView({ name: 'settings' })} aria-label="Einstellungen">⚙</button>
+        <span className="topline-right">
+          {wx?.data && <WeatherChips w={wx.data} />}
+          <button className="link mono" onClick={() => setView({ name: 'settings' })} aria-label="Einstellungen">⚙</button>
+        </span>
       </div>
       <main className="content">
         {view.name === 'today' && (
           <Today boot={boot} open={(w) => setView({ name: 'detail', workout: w })}
-            resume={resume} onResume={() => resume && setView({ name: 'run', uuid: resume.uuid })} refreshKey={tick} />
+            resume={resume} onResume={() => resume && setView({ name: 'run', uuid: resume.uuid })} refreshKey={tick} wx={wx} />
         )}
         {view.name === 'workouts' && <WorkoutList boot={boot} open={(w) => setView({ name: 'detail', workout: w })} onChanged={reloadBoot} />}
         {view.name === 'detail' && (

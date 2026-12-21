@@ -76,6 +76,19 @@ Täglich per Cron, z. B. um 03:20:
 3. Die Datei `data/coach.db-wal` und `data/coach.db-shm` löschen, falls vorhanden.
 4. Starten: `docker compose -f deploy/docker-compose.yml up -d`
 
+## Ort, Dabei-Auswahl, Wetter
+
+- **Ort automatisch:** `/api/where` vergleicht die Absender-IP (letzter `X-Forwarded-For`-Eintrag von Caddy).
+  Privates Netz oder dieselbe öffentliche IP wie `coach.paulrigger.ddnsfree.com` (IPv6: gleiches /64) = **zuhause**, sonst **unterwegs**.
+  Den WLAN-Namen kann eine Web-App nicht lesen. Auf Heute lässt sich der Ort für den Tag von Hand umstellen.
+  Mit eingeschaltetem iCloud Private Relay erscheint das iPhone auch zuhause mit fremder IP; dann im Heim-WLAN Private Relay ausschalten.
+- **Zuhause** ist alles da (aktive Geräte außer Studio). **Unterwegs** fragt Heute einmal am Tag „Was hast du dabei?“.
+  Zur Auswahl stehen mobile Geräte (`src/shared/place.ts`: Ort „Unterwegs“ oder Kettlebell, Bänder, Ringe, Schuhe, Räder).
+  Vorschläge kommen nur für Workouts, deren Geräte dabei sind. Draußen-Einheiten (Ort „unterwegs“) brauchen zusätzlich passendes Wetter.
+- **Wetter-Standort** unter Einstellungen (Open-Meteo-Ortssuche), gespeichert in `settings`. Reihenfolge: App > `FORECAST_LAT/LON` > Lustenau.
+  `WEATHER=0` schaltet den Abruf ab (Tests).
+- Seed `running-v1`: Gerät „Laufschuhe“, „Lauf locker 30 min“, „Lauf Fahrtspiel 6 × 1 min“ (aktiv).
+
 ## Datenmodell
 
 Tabellen nach Auftrag: `equipment`, `exercises`, `exercise_equipment`, `workouts`, `workout_items`, `daily_suggestions`,

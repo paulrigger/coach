@@ -231,3 +231,26 @@ textarea { resize: vertical; }
   .detail { padding: 24px 32px; }
   .sheet { max-width: 720px; }
 }
+
+/* Kopfzeile: Wetter neben den Einstellungen */
+.topline-right { display: flex; align-items: center; gap: 4px; }
+.wx-chips { display: inline-flex; gap: 12px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+.wx-chip { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+/* Heute: Ort und Dabei-Auswahl */
+.place-block { grid-column: 1 / -1; }
+.loc-how { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; min-height: 40px; border-bottom: 1px solid var(--border-hairline); }
+.carry-prompt { margin: 16px 16px 0; padding: 14px 16px; border: 1px solid var(--border-strong); display: grid; gap: 12px; }
+.carry-prompt > .label { color: var(--text-primary); font-weight: 700; }
+.carry-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.carry-chips .chip { font-size: 12px; text-transform: uppercase; }
+.carry-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 16px; min-height: 48px; border-bottom: 1px solid var(--border-hairline); }
+
+/* Einstellungen: Wetter-Standort */
+.settings-block { border-bottom: 1px solid var(--border-hairline); padding-bottom: 16px; margin-bottom: 8px; }
+.place-now { display: flex; flex-direction: column; gap: 4px; }
+.place-now .display { font-size: 28px; }
+.place-search { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.place-hits { display: grid; border-top: 1px solid var(--border-hairline); }
+.place-hit { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; min-height: 56px; border-bottom: 1px solid var(--border-hairline); }
+.place-hit .display { font-size: 18px; }

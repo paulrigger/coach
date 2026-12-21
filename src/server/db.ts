@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
+import { SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
 
 export type Db = DatabaseSync;
 
@@ -10,6 +10,7 @@ export function openDb(path: string): Db {
   migrateColumns(db);
   seedIfEmpty(db);
   seedOnce(db, 'rowing-v1', SEED_ROWING);
+  seedRunning(db);
   return db;
 }
 
@@ -126,6 +127,10 @@ function migrate(db: Db) {
     raw_json TEXT,
     fetched_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS garmin_activities (
     id TEXT PRIMARY KEY,
     type TEXT,
@@ -197,6 +202,36 @@ function seedOnce(db: Db, key: string, list: WorkoutSeed[]) {
     for (const r of db.prepare('SELECT id, name FROM exercises').all() as { id: number; name: string }[]) exId.set(r.name, r.id);
     insertWorkouts(db, list, exId, now);
     db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(key, now);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+/** Laufschuhe, Laufübungen und -einheiten einmal nachtragen. Vorhandenes (gleicher Name) bleibt unangetastet. */
+function seedRunning(db: Db) {
+  const KEY = 'running-v1';
+  db.exec('CREATE TABLE IF NOT EXISTS seed_marks (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+  if (db.prepare('SELECT 1 FROM seed_marks WHERE key = ?').get(KEY)) return;
+  const now = new Date().toISOString();
+  const R = SEED_RUNNING;
+  db.exec('BEGIN');
+  try {
+    db.prepare("INSERT OR IGNORE INTO equipment (name, category, location, weights_kg, active) VALUES (?, ?, ?, '[]', 1)")
+      .run(R.equipment.name, R.equipment.category, R.equipment.location);
+    const shoes = (db.prepare('SELECT id FROM equipment WHERE name = ?').get(R.equipment.name) as { id: number }).id;
+    const insEx = db.prepare('INSERT OR IGNORE INTO exercises (name, location, is_unilateral, cues, common_mistakes, summary) VALUES (?, ?, 0, ?, ?, ?)');
+    for (const x of R.exercises) {
+      insEx.run(x.name, x.location, JSON.stringify(x.cues), JSON.stringify(x.mistakes), x.summary);
+      const id = (db.prepare('SELECT id FROM exercises WHERE name = ?').get(x.name) as { id: number }).id;
+      db.prepare('INSERT OR IGNORE INTO exercise_equipment (exercise_id, equipment_id) VALUES (?, ?)').run(id, shoes);
+    }
+    const exId = new Map<string, number>();
+    for (const r of db.prepare('SELECT id, name FROM exercises').all() as { id: number; name: string }[]) exId.set(r.name, r.id);
+    const have = new Set((db.prepare('SELECT name FROM workouts').all() as { name: string }[]).map((r) => r.name));
+    insertWorkouts(db, R.workouts.filter((w) => !have.has(w.name)), exId, now);
+    db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, now);
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');

@@ -2,6 +2,7 @@ import type { Db } from './db.ts';
 import { outdoorCheck, type WeatherNow } from '../shared/weather.ts';
 import { dailyLimit, isHardSession, reasonSentence, type DayInputs, type DayLimit } from '../shared/rules.ts';
 import { pickCards, type Card, type Candidate } from '../shared/pick.ts';
+import { carryKey, isOutdoor, usableEquipment, workoutFits } from '../shared/place.ts';
 import type { Bootstrap, DayLocation, Equipment, Exercise, LoadFocus, SessionPayload, Workout, WorkoutItem } from '../shared/types.ts';
 
 const parseJson = <T>(s: string, fallback: T): T => { try { return JSON.parse(s) as T; } catch { return fallback; } };
@@ -49,11 +50,6 @@ export function vienna(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
-/** Workout ist möglich, wenn es Items hat und alle benötigten Geräte aktiv sind. */
-function available(w: Workout, activeEq: Set<number>): boolean {
-  return w.items.length > 0 && w.equipment_ids.every((id) => activeEq.has(id));
-}
-
 
 export interface SuggestionResponse {
   date: string;
@@ -66,7 +62,7 @@ export interface SuggestionResponse {
   cached: boolean;
 }
 
-export function suggestions(db: Db, opts: { location: DayLocation; reroll?: boolean; now?: Date; rng?: () => number; weather?: WeatherNow | null }): SuggestionResponse {
+export function suggestions(db: Db, opts: { location: DayLocation; carry?: number[]; reroll?: boolean; now?: Date; rng?: () => number; weather?: WeatherNow | null }): SuggestionResponse {
   const now = opts.now ?? new Date();
   const date = vienna(now);
   const { location } = opts;
@@ -74,7 +70,10 @@ export function suggestions(db: Db, opts: { location: DayLocation; reroll?: bool
   const outdoorFor = (minutes: number) => outdoorCheck(opts.weather ?? null, now.getTime(), minutes).ok;
   const weatherOk = outdoorFor(30);
   const boot = loadBootstrap(db);
-  const activeEq = new Set(boot.equipment.filter((e) => e.active).map((e) => e.id));
+  // Zuhause ist alles da, unterwegs nur das Mitgebrachte (Dabei-Auswahl).
+  const carry = opts.carry ?? [];
+  const usable = usableEquipment(boot.equipment, location, carry);
+  const carried = carryKey(location, carry);
 
   const inputs = dayInputs(db, now);
   const limit = dailyLimit(inputs);
@@ -90,7 +89,8 @@ export function suggestions(db: Db, opts: { location: DayLocation; reroll?: bool
   // Stabil über den Tag, außer Level oder Garmin-Verfügbarkeit ändern sich (dann neu wählen, Begründung immer aktuell).
   const stored = existing.length > 0 ? parseJson<any>(existing[0].inputs_json, {}) : null;
   const stale = stored === null || stored.level !== limit.maxLevel || (stored.garminAgeH == null) !== (inputs.garminAgeH == null)
-    || Boolean(stored.focus) !== limit.focusHighAerobic || Boolean(stored.weatherOk) !== weatherOk;
+    || Boolean(stored.focus) !== limit.focusHighAerobic || Boolean(stored.weatherOk) !== weatherOk
+    || (stored.carry ?? '') !== carried;
   if (existing.length > 0 && !opts.reroll && !stale) {
     const cards = existing.map((r) => ({
       ...candidateOf(byId.get(r.workout_id)!, lastDoneMap(db)),
@@ -105,7 +105,7 @@ export function suggestions(db: Db, opts: { location: DayLocation; reroll?: bool
   const lastSessionWorkout = (db.prepare('SELECT workout_id FROM sessions WHERE finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1').get() as any)?.workout_id ?? null;
   const shown = new Set(existing.map((r) => r.workout_id));
   const pool: Candidate[] = boot.workouts
-    .filter((w) => w.status === 'active' && available(w, activeEq) && (w.location !== 'away' || outdoorFor(w.est_minutes)))
+    .filter((w) => w.status === 'active' && workoutFits(w, location, usable) && (!isOutdoor(w) || outdoorFor(w.est_minutes)))
     .map((w) => candidateOf(w, lastDone));
   // Beim Würfeln die bisherigen Karten meiden, solange genug übrig bleibt.
   const fresh = pool.filter((c) => !shown.has(c.id));
@@ -121,7 +121,7 @@ export function suggestions(db: Db, opts: { location: DayLocation; reroll?: bool
   try {
     db.prepare('DELETE FROM daily_suggestions WHERE date = ? AND location = ?').run(date, location);
     const ins = db.prepare('INSERT INTO daily_suggestions (date, location, workout_id, rank, is_highlighted, reason, inputs_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-    picked.forEach((c, i) => ins.run(date, location, c.id, i + 1, c.highlighted ? 1 : 0, reason, JSON.stringify({ ...inputs, level: limit.maxLevel, focus: limit.focusHighAerobic, weatherOk }), createdAt));
+    picked.forEach((c, i) => ins.run(date, location, c.id, i + 1, c.highlighted ? 1 : 0, reason, JSON.stringify({ ...inputs, level: limit.maxLevel, focus: limit.focusHighAerobic, weatherOk, carry: carried }), createdAt));
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 

@@ -206,3 +206,28 @@ export const SEED_ROWING: WorkoutSeed[] = [
     ],
   },
 ];
+
+/** Laufen unterwegs: Gerät „Laufschuhe“, zwei Übungen, zwei Einheiten. Einmal nachgetragen (db.ts „running-v1“). */
+export const SEED_RUNNING = {
+  equipment: { name: 'Laufschuhe', category: 'shoes', location: 'away' as const },
+  exercises: [
+    { name: 'Laufen locker', summary: 'Locker in Zone 2 laufen, kurze Schritte, ein Gespräch ist möglich.', location: 'both' as const,
+      cues: ['Kurze, leichte Schritte', 'Puls in Zone 2', 'Schultern locker'], mistakes: ['Zu schnell gestartet'] },
+    { name: 'Laufen zügig', summary: 'Kurzer schneller Abschnitt, aufrecht, kräftiger Armeinsatz, danach locker traben.', location: 'both' as const,
+      cues: ['Aufrecht, leicht nach vorn', 'Arme aktiv mitnehmen', 'Gleichmäßig bis zum Ende'], mistakes: ['Erste Wiederholung zu hart'] },
+  ],
+  workouts: [
+    {
+      name: 'Lauf locker 30 min', category: 'cardio', format: 'guided', location: 'away', intensity: 'easy', est: 32, status: 'active',
+      items: [{ ex: 'Laufen locker', label: 'Laufen locker 30 min', duration_s: 1800, zone: 'Z2' }],
+    },
+    {
+      name: 'Lauf Fahrtspiel 6 × 1 min', category: 'cardio', format: 'guided', location: 'away', intensity: 'moderate', est: 38, status: 'active',
+      items: [
+        { ex: 'Laufen locker', label: 'Einlaufen', duration_s: 600, zone: 'Z2' },
+        { ex: 'Laufen zügig', label: 'Fahrtspiel 1 min schnell', duration_s: 60, sets: 6, rest_s: 120, zone: 'Z4', note: 'Pause locker traben' },
+        { ex: 'Laufen locker', label: 'Auslaufen', duration_s: 600, zone: 'Z1' },
+      ],
+    },
+  ] as WorkoutSeed[],
+};
