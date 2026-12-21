@@ -218,8 +218,9 @@ export const SEED_RUNNING = {
   ],
   workouts: [
     {
-      // est = Schätzung nur für die Tageslicht-Regel; die echte Dauer kommt von Garmin.
-      name: 'Laufen', category: 'cardio', format: 'guided', location: 'away', intensity: 'easy', est: 45, status: 'active',
+      // est = großzügige Schätzung nur für die Tageslicht-Regel (lieber zu früh nicht mehr vorschlagen als im Dunkeln laufen);
+      // die echte Dauer kommt von Garmin.
+      name: 'Laufen', category: 'cardio', format: 'guided', location: 'away', intensity: 'easy', est: 60, status: 'active',
       runsOn: 'garmin', hint: GARMIN_RUN_HINT,
       items: [{ ex: 'Laufen', label: 'Laufen nach Tagesvorschlag der Uhr' }],
     },

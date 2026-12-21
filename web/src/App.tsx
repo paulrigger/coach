@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Bootstrap, Workout } from '../../src/shared/types.ts';
 import { api, AuthError, type WeatherInfo } from './lib/api.ts';
-import { WeatherChips } from './lib/wx.tsx';
 import { activeSessions, flushSync, type SessionRecord } from './lib/sessions.ts';
 import { Login } from './screens/Login.tsx';
 import { Today } from './screens/Today.tsx';
@@ -105,16 +104,12 @@ export function App() {
   const tab = view.name === 'detail' ? 'workouts' : view.name;
   return (
     <div className="app">
-      <div className="topline mono small">
-        {/* Nur Abweichungen zeigen: offline oder nicht synchron. Online ist der Normalfall. */}
-        <span className={online && !boot.cached ? '' : 'warn'}>
+      {/* Kopfzeile nur bei Abweichungen: offline oder nicht synchron. Online ist der Normalfall, dann bleibt oben alles frei. */}
+      {(!online || boot.cached || pending > 0) && (
+        <div className="topline mono small warn" role="status">
           {[online && !boot.cached ? '' : 'OFFLINE', pending ? `${pending} NICHT SYNCHRON` : ''].filter(Boolean).join(' · ')}
-        </span>
-        <span className="topline-right">
-          {wx?.data && <WeatherChips w={wx.data} />}
-          <button className="link mono" onClick={() => setView({ name: 'settings' })} aria-label="Einstellungen">⚙</button>
-        </span>
-      </div>
+        </div>
+      )}
       <main className="content">
         {view.name === 'today' && (
           <Today boot={boot} open={(w) => setView({ name: 'detail', workout: w })}
@@ -126,17 +121,17 @@ export function App() {
         )}
         {view.name === 'history' && <History refreshKey={tick} />}
         {view.name === 'settings' && (
-          <Settings boot={boot} reload={reloadBoot} onBack={() => setView({ name: 'today' })} onLogout={() => setAuth('login')} />
+          <Settings boot={boot} reload={reloadBoot} onLogout={() => setAuth('login')} />
         )}
       </main>
-      {view.name !== 'settings' && (
-        <nav className="tabbar" aria-label="Hauptnavigation">
-          {([['today', 'HEUTE'], ['workouts', 'WORKOUTS'], ['history', 'VERLAUF']] as const).map(([key, label]) => (
-            <button key={key} className={`mono ${tab === key ? 'on' : ''}`} aria-current={tab === key ? 'page' : undefined}
-              onClick={() => setView({ name: key } as View)}>{label}</button>
-          ))}
-        </nav>
-      )}
+      <nav className="tabbar" aria-label="Hauptnavigation">
+        {([['today', 'HEUTE'], ['workouts', 'WORKOUTS'], ['history', 'VERLAUF']] as const).map(([key, label]) => (
+          <button key={key} className={`mono ${tab === key ? 'on' : ''}`} aria-current={tab === key ? 'page' : undefined}
+            onClick={() => setView({ name: key } as View)}>{label}</button>
+        ))}
+        <button className={`mono tab-icon ${tab === 'settings' ? 'on' : ''}`} aria-current={tab === 'settings' ? 'page' : undefined}
+          aria-label="Einstellungen" onClick={() => setView({ name: 'settings' })}>⚙</button>
+      </nav>
     </div>
   );
 }

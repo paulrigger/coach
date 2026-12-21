@@ -13,6 +13,8 @@ export function openDb(path: string): Db {
   seedRunning(db);
   runningV2(db);
   rowingV2(db);
+  // Tageslicht-Puffer für den Garmin-Lauf: mindestens 60 min (Garmin kann länger vorschlagen). Idempotent, läuft bei jedem Start.
+  db.prepare("UPDATE workouts SET est_minutes = 60 WHERE name = 'Laufen' AND runs_on = 'garmin' AND source = 'seed' AND est_minutes < 60").run();
   return db;
 }
 

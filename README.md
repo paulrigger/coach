@@ -99,12 +99,13 @@ Täglich per Cron, z. B. um 03:20:
 - **Zuhause** ist alles da (aktive Geräte außer Studio). **Unterwegs** fragt Heute einmal am Tag „Was hast du dabei?“.
   Zur Auswahl stehen mobile Geräte (`src/shared/place.ts`: Ort „Unterwegs“ oder Kettlebell, Bänder, Ringe, Schuhe, Räder).
   Vorschläge kommen nur für Workouts, deren Geräte dabei sind. Draußen-Einheiten (Ort „unterwegs“) brauchen zusätzlich passendes Wetter.
+- **Navigation:** Einstellungen als Zahnrad unten rechts in der Tableiste. Eine Kopfzeile gibt es nur bei OFFLINE oder nicht synchronisierten Einheiten.
 - **Heute:** Garmin und Wetter sind je eine Zeile; Antippen klappt auf (Begründung und Belastungsfokus bzw. stündlicher Rest des Tages mit Regenwahrscheinlichkeit).
 - **Geräte** unter Einstellungen antippen: Name, Standort (Zuhause/Unterwegs/Studio), Mobil (Auto/Ja/Nein, Spalte `equipment.portable`, leer = Auto) und Gewichte.
 - **Wetter-Standort** unter Einstellungen (Open-Meteo-Ortssuche), gespeichert in `settings`. Reihenfolge: App > `FORECAST_LAT/LON` > Lustenau.
   `WEATHER=0` schaltet den Abruf ab (Tests).
 - Laufen: Gerät „Laufschuhe“ und eine Einheit „Laufen“ (`runs_on = garmin`, ohne Pace, Dauer oder Intervalle).
-  Coach schlägt sie vor, wenn der Tag, die Laufschuhe und das Wetter passen. Die Dauer 45 min dient nur der Tageslicht-Regel.
+  Coach schlägt sie vor, wenn der Tag, die Laufschuhe und das Wetter passen. Die Dauer 60 min dient nur der Tageslicht-Regel: Der Lauf wird nur vorgeschlagen, wenn 60 min + 30 min Puffer vor Sonnenuntergang bleiben.
   `running-v2` entfernt die früheren Läufe mit fester Pace (mit Verlauf: pausiert).
 - Rudern: nur Einheiten, die es in SmartRow exakt als Preset gibt oder die als einfache Zeitfahrt laufen.
   `rowing-v2` ersetzt „Schwelle 4 × 4 min“ durch „5 × 2:00“ (Intermediate › 04) und „4 × 500 m“ durch „6 × 500 m“ (SR Favorites › 05).
@@ -118,9 +119,9 @@ iPhone-Größe (390 × 844), lokaler Testserver mit simuliertem Wetter (7 °C, S
 |---|---|---|
 | ![Heute zuhause](docs/screenshots/heute-zuhause.png) | ![Aufgeklappt](docs/screenshots/heute-garmin-wetter-offen.png) | ![Gerät bearbeiten](docs/screenshots/einstellungen-geraet-bearbeiten.png) |
 
-| Unterwegs: Was hast du dabei? | Unterwegs: Vorschläge |
-|---|---|
-| ![Dabei-Auswahl](docs/screenshots/heute-unterwegs-dabei.png) | ![Vorschläge unterwegs](docs/screenshots/heute-unterwegs-vorschlaege.png) |
+| Unterwegs: Was hast du dabei? | Unterwegs: Vorschläge | Offline (Kopfzeile nur dann) |
+|---|---|---|
+| ![Dabei-Auswahl](docs/screenshots/heute-unterwegs-dabei.png) | ![Vorschläge unterwegs](docs/screenshots/heute-unterwegs-vorschlaege.png) | ![Offline](docs/screenshots/heute-offline.png) |
 
 | Laufen: Garmin-Tagesvorschlag | Laufen: Detail | Einstellungen: Ortssuche | Einstellungen: Standort gewählt |
 |---|---|---|---|

@@ -58,7 +58,7 @@ function WeatherPlaceSection({ offline, onSaved }: { offline: boolean; onSaved: 
   );
 }
 
-interface Props { boot: Bootstrap & { cached: boolean }; reload: () => void; onLogout: () => void; onBack: () => void }
+interface Props { boot: Bootstrap & { cached: boolean }; reload: () => void; onLogout: () => void }
 
 const LOC_TEXT = { home: 'ZUHAUSE', gym: 'STUDIO', away: 'UNTERWEGS' } as const;
 
@@ -104,7 +104,7 @@ function EquipmentEditor({ e, onSave, onCancel, disabled }: {
   );
 }
 
-export function Settings({ boot, reload, onLogout, onBack }: Props) {
+export function Settings({ boot, reload, onLogout }: Props) {
   const [err, setErr] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [newLoc, setNewLoc] = useState<'home' | 'gym' | 'away'>('home');
@@ -130,7 +130,6 @@ export function Settings({ boot, reload, onLogout, onBack }: Props) {
 
   return (
     <div className="screen">
-      <button className="link mono pad-x" onClick={onBack}>← HEUTE</button>
       <WeatherPlaceSection offline={offline} onSaved={reload} />
       <h1 className="display huge pad-x">GERÄTE</h1>
       <p className="mono small dim pad-x">Antippen zum Bearbeiten. AUS blendet Workouts mit dem Gerät aus, gelöscht wird nichts.

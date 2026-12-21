@@ -128,6 +128,7 @@ test('running: one Garmin day-suggestion run, no fixed pace or intervals from Co
   assert.deepEqual(runs.map((w) => w.name), ['Laufen']);
   const run = runs[0];
   assert.equal(run.runs_on, 'garmin');
+  assert.equal(run.est_minutes, 60); // Tageslicht-Puffer
   assert.equal(run.status, 'active');
   assert.ok(run.items.every((it) => it.duration_s === null && it.distance_m === null && it.target_zone === null && it.sets === null));
   // Rudern läuft in SmartRow

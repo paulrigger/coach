@@ -72,11 +72,10 @@ textarea { resize: vertical; }
 /* App shell */
 /* black-translucent: Inhalt reicht bis unter die Statusleiste; oben Abstand zur Safe Area lassen. */
 .app { min-height: 100dvh; display: flex; flex-direction: column; width: 100%; padding-top: env(safe-area-inset-top); }
-.topline { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; height: 48px; border-bottom: 1px solid var(--border-hairline); }
-.topline .link { font-size: 20px; min-width: 48px; justify-content: center; }
+.topline { display: flex; align-items: center; padding: 0 16px; min-height: 32px; border-bottom: 1px solid var(--border-hairline); font-weight: 700; letter-spacing: 0.08em; }
 .content { flex: 1; padding-bottom: 72px; }
 .screen { min-height: 100%; display: flex; flex-direction: column; }
-.tabbar { position: fixed; bottom: 0; left: 0; right: 0; height: 64px; display: grid; grid-template-columns: repeat(3, 1fr);
+.tabbar { position: fixed; bottom: 0; left: 0; right: 0; height: 64px; display: grid; grid-template-columns: 1fr 1fr 1fr 64px;
   background: var(--bg-canvas); border-top: 1px solid var(--border-hairline); padding-bottom: env(safe-area-inset-bottom); }
 .tabbar button { font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; min-height: 48px; text-align: center; opacity: 0.45; }
 .tabbar button + button { border-left: 1px solid var(--border-hairline); }
@@ -218,9 +217,6 @@ textarea { resize: vertical; }
   .sheet { max-width: 720px; }
 }
 
-/* Kopfzeile: Wetter neben den Einstellungen */
-.topline-right { display: flex; align-items: center; gap: 4px; }
-.wx-chips { display: inline-flex; gap: 12px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
 .wx-chip { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 
 /* Heute: Ort und Dabei-Auswahl */
@@ -278,3 +274,5 @@ textarea { resize: vertical; }
 .seg { display: flex; gap: 8px; }
 .seg .chip { font-size: 12px; }
 .eedit .row-gap .btn { flex: 1; }
+
+.tabbar .tab-icon { font-size: 22px; font-weight: 400; letter-spacing: 0; font-family: var(--font-ui); }

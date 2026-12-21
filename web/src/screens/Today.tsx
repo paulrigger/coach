@@ -6,7 +6,7 @@ import { isPortable } from '../../../src/shared/place.ts';
 import type { DayLocation } from '../../../src/shared/types.ts';
 import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL, RUNS_ON_LABEL } from '../lib/util.ts';
 import { wmoLabel } from '../../../src/shared/weather.ts';
-import { WxIcon } from '../lib/wx.tsx';
+import { RainIcon, SunsetIcon, sunsetShort, WxIcon } from '../lib/wx.tsx';
 import type { SessionRecord } from '../lib/sessions.ts';
 
 interface Props {
@@ -90,7 +90,8 @@ function WeatherPanel({ wx }: { wx: WeatherInfo }) {
       <button className="panel-row mono" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="panel-vals">
           <span className="wx-chip"><WxIcon kind={wl.icon} /> {Math.round(d.tempC)}°</span>
-          <span><span className="dim-on">REGEN</span> {d.precipProbPct} %</span>
+          <span className="wx-chip"><SunsetIcon /> {sunsetShort(d)}</span>
+          <span className="wx-chip" aria-label={`Regen ${d.precipProbPct} Prozent`}><RainIcon /> {d.precipProbPct}%</span>
           <span className="weather-verdict">{ok ? 'DRAUSSEN OK' : 'DRAUSSEN NEIN'}</span>
         </span>
         <span className="panel-toggle">{open ? '−' : '+'}</span>

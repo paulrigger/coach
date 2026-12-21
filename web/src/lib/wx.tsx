@@ -43,14 +43,10 @@ export function sunsetShort(w: WeatherNow, now = Date.now()): string {
   return `${(min / 60).toFixed(1).replace('.', ',')} H`;
 }
 
-/** Kopfzeile: Symbol, Temperatur, Stunden bis Sonnenuntergang. */
-export function WeatherChips({ w }: { w: WeatherNow }) {
-  const wl = wmoLabel(w.code);
-  const sun = sunsetShort(w);
+export function RainIcon({ size = 16 }: { size?: number }) {
   return (
-    <span className="wx-chips mono" role="img" aria-label={`${wl.label}, ${Math.round(w.tempC)} Grad, Sonnenuntergang: ${sun}`}>
-      <span className="wx-chip"><WxIcon kind={wl.icon} /> {Math.round(w.tempC)}°</span>
-      <span className="wx-chip"><SunsetIcon /> {sun}</span>
-    </span>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="miter">
+      <path d="M12 3l5.5 9a6 6 0 1 1-11 0z" />
+    </svg>
   );
 }
