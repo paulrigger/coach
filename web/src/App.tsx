@@ -3,6 +3,7 @@ import type { Bootstrap, Workout } from '../../src/shared/types.ts';
 import { api, AuthError, type WeatherInfo } from './lib/api.ts';
 import { activeSessions, flushSync, type SessionRecord } from './lib/sessions.ts';
 import { Login } from './screens/Login.tsx';
+import { wmoLabel } from '../../src/shared/weather.ts';
 import { Today } from './screens/Today.tsx';
 import { WorkoutList, WorkoutDetail } from './screens/Workouts.tsx';
 import { History } from './screens/History.tsx';
@@ -108,6 +109,12 @@ export function App() {
       {(!online || boot.cached || pending > 0) && (
         <div className="topline mono small warn" role="status">
           {[online && !boot.cached ? '' : 'OFFLINE', pending ? `${pending} NICHT SYNCHRON` : ''].filter(Boolean).join(' · ')}
+        </div>
+      )}
+      {wx?.configured && wx.data && (
+        <div className="topweather mono" aria-label="Wetter jetzt">
+          <span className="topweather-temp">{Math.round(wx.data.tempC)}°</span>
+          <span>{wmoLabel(wx.data.code).label}</span>
         </div>
       )}
       <main className="content">
