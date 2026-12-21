@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { itemLine, roundPauseLine, structureLine, structureShort, targetOf } from './structure.ts';
+import { estimateMinutes, estimateSeconds, itemLine, roundPauseLine, structureLine, structureShort, targetOf } from './structure.ts';
 
 const it = (o: Record<string, unknown> = {}) =>
   ({ sets: null, reps: null, duration_s: null, distance_m: null, rest_s: null, target_zone: null, note: null, ...o }) as any;
@@ -55,4 +55,16 @@ test('short form for the tile', () => {
   assert.equal(structureShort(w('guided', { items: [it({ duration_s: 1200 })] })), '');
   assert.equal(structureShort(w('guided', { items: [it({ duration_s: 60 }), it({ duration_s: 120 }), it({ duration_s: 60 })] })), '3 Schritte');
   assert.equal(structureShort(w('guided', { runs_on: 'garmin' })), '');
+});
+
+test('estimate: rounds with pauses between, strength pause after each set, guided between sets, sides count double', () => {
+  const kl = { format: 'flow', rounds: 5, rest_between_rounds_s: 150, items: [...Array(7)].map(() => it({ reps: 5 })).concat([it({ reps: 10 }), it({ reps: 10 })]) } as any;
+  // Runde: 7×(15+10) + 2×(30+10) = 255 s; 5 Runden + 4 Pausen à 150 s = 1875 s ≈ 31 min
+  assert.equal(estimateMinutes(kl), 31);
+  const kraft = { format: 'strength', rounds: null, rest_between_rounds_s: null, items: [it({ sets: 3, reps: 8, rest_s: 90 })] } as any;
+  assert.equal(estimateSeconds(kraft), 3 * (24 + 10) + 3 * 90);
+  const row = { format: 'guided', rounds: null, rest_between_rounds_s: null, items: [it({ sets: 6, duration_s: 150, rest_s: 60 })] } as any;
+  assert.equal(estimateSeconds(row), 6 * 160 + 5 * 60);
+  const side = { format: 'guided', rounds: null, rest_between_rounds_s: null, items: [it({ sets: 2, reps: 5, note: '5 je Seite' })] } as any;
+  assert.equal(estimateSeconds(side), 2 * (30 + 10));
 });

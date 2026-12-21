@@ -311,7 +311,7 @@ test('structure-v1: sets have explicit pauses and sides are named, also when mig
   const path = join(d2, 's.db');
   const db2 = openDb(path);
   db2.exec("DELETE FROM seed_marks WHERE key = 'structure-v1'");
-  db2.exec("UPDATE workout_items SET rest_s = NULL, note = NULL WHERE workout_id IN (SELECT id FROM workouts WHERE name IN ('Locker zuhause', 'Mobility Schulter'))");
+  db2.exec("UPDATE workout_items SET rest_s = NULL, note = NULL WHERE workout_id IN (SELECT id FROM workouts WHERE name = 'Locker zuhause')");
   db2.close();
   const db3 = openDb(path);
   const rows = db3.prepare(`SELECT w.name, i.position, i.sets, i.rest_s, i.note FROM workout_items i JOIN workouts w ON w.id = i.workout_id
@@ -321,4 +321,38 @@ test('structure-v1: sets have explicit pauses and sides are named, also when mig
   // Jede Übung mit mehreren Sätzen hat eine Pause oder einen Seiten-Hinweis
   for (const r of rows.filter((x) => (x.sets ?? 1) > 1)) assert.ok(r.rest_s || r.note, `${r.name} #${r.position}`);
   assert.equal(rows.find((r) => r.name === 'Locker zuhause' && r.position === 4).note, 'leicht');
+});
+
+test('content-v1: nothing under 10 min, revised workouts keep their status, minutes follow the content', async () => {
+  const { estimateMinutes } = await import('../shared/structure.ts');
+  const b = await boot();
+  const names = b.workouts.map((w) => w.name);
+  assert.ok(!names.includes('Hyrox kurz zuhause') && !names.includes('Mobility Abend'));
+  for (const w of b.workouts.filter((x) => x.source === 'seed' && x.items.length && x.runs_on !== 'garmin' && x.runs_on !== 'free' && x.status !== 'paused')) {
+    assert.ok(estimateMinutes(w) >= 10, `${w.name}: ${estimateMinutes(w)} min`);
+    assert.equal(w.est_minutes, estimateMinutes(w), w.name);
+  }
+});
+
+test('content-v1 on an old database: revised content replaces old items, status kept, removed ones gone or paused', async () => {
+  const d2 = mkdtempSync(join(tmpdir(), 'coach-content-'));
+  const path = join(d2, 'c.db');
+  const db2 = openDb(path);
+  // Zustand wie auf dem Pi vorher: KB Basis alt (3 Runden, 3 Übungen) und aktiv, Mobility Abend mit Verlauf
+  db2.exec("DELETE FROM seed_marks WHERE key = 'content-v1'");
+  const kb = (db2.prepare("SELECT id FROM workouts WHERE name = 'KB Basis'").get() as any).id;
+  db2.prepare("UPDATE workouts SET status = 'active', rounds = 3, est_minutes = 25 WHERE id = ?").run(kb);
+  db2.prepare('DELETE FROM workout_items WHERE workout_id = ? AND position > 3').run(kb);
+  const now = new Date().toISOString();
+  const abend = Number(db2.prepare("INSERT INTO workouts (name, category, format, location, intensity, est_minutes, status, source, created_at) VALUES ('Mobility Abend', 'mobility', 'guided', 'any', 'easy', 20, 'active', 'seed', ?)").run(now).lastInsertRowid);
+  db2.prepare("INSERT INTO sessions (uuid, workout_id, workout_snapshot, started_at) VALUES ('s-abend', ?, '{}', ?)").run(abend, now);
+  db2.close();
+  const db3 = openDb(path);
+  const kbRow = db3.prepare("SELECT status, rounds, est_minutes, (SELECT COUNT(*) FROM workout_items WHERE workout_id = workouts.id) AS n FROM workouts WHERE name = 'KB Basis'").get() as any;
+  const abendRow = db3.prepare("SELECT status FROM workouts WHERE name = 'Mobility Abend'").get() as any;
+  db3.close();
+  rmSync(d2, { recursive: true, force: true });
+  assert.deepEqual({ ...kbRow }, { status: 'active', rounds: 4, est_minutes: kbRow.est_minutes, n: 5 });
+  assert.ok(kbRow.est_minutes >= 10);
+  assert.equal(abendRow.status, 'paused');
 });

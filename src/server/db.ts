@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
-import { STRUCTURE_FIXES, PAUSED_ROWING, RETIRED_RIDES, RETIRED_ROWING, RETIRED_RUNS, SEED_RIDES, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
+import { estimateMinutes } from '../shared/structure.ts';
+import { NEW_EXERCISES, REMOVED_WORKOUTS, REVISED_WORKOUTS, STRUCTURE_FIXES, PAUSED_ROWING, RETIRED_RIDES, RETIRED_ROWING, RETIRED_RUNS, SEED_RIDES, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
 
 export type Db = DatabaseSync;
 
@@ -8,13 +9,15 @@ export function openDb(path: string): Db {
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
   migrate(db);
   migrateColumns(db);
-  seedIfEmpty(db);
+  // Frische Datenbank: Seed enthält schon den bereinigten Inhalt, die Bereinigungs-Migrationen gelten als erledigt.
+  if (seedIfEmpty(db)) for (const k of ['structure-v1', 'content-v1']) markDone(db, k);
   seedOnce(db, 'rowing-v1', SEED_ROWING);
   seedRunning(db);
   runningV2(db);
   rowingV2(db);
   ridesV1(db);
   structureV1(db);
+  contentV1(db);
   // Tageslicht-Puffer für den Garmin-Lauf: mindestens 60 min (Garmin kann länger vorschlagen). Idempotent, läuft bei jedem Start.
   db.prepare("UPDATE workouts SET est_minutes = 60 WHERE name = 'Laufen' AND runs_on = 'garmin' AND source = 'seed' AND est_minutes < 60").run();
   return db;
@@ -174,9 +177,65 @@ function migrateColumns(db: Db) {
   }
 }
 
-function seedIfEmpty(db: Db) {
+function markDone(db: Db, key: string) {
+  db.exec('CREATE TABLE IF NOT EXISTS seed_marks (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+  db.prepare('INSERT OR IGNORE INTO seed_marks (key, applied_at) VALUES (?, ?)').run(key, new Date().toISOString());
+}
+
+/** Workouts unter 10 min: überarbeitet (neuer Inhalt, Status bleibt) oder entfernt; neue Übungen;
+ *  danach die Minuten aller Seed-Workouts aus dem Inhalt neu berechnet (estimateMinutes). */
+function contentV1(db: Db) {
+  const KEY = 'content-v1';
+  db.exec('CREATE TABLE IF NOT EXISTS seed_marks (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+  if (db.prepare('SELECT 1 FROM seed_marks WHERE key = ?').get(KEY)) return;
+  const now = new Date().toISOString();
+  db.exec('BEGIN');
+  try {
+    const eqId = new Map((db.prepare('SELECT id, name FROM equipment').all() as { id: number; name: string }[]).map((e) => [e.name, e.id]));
+    const insEx = db.prepare('INSERT OR IGNORE INTO exercises (name, location, is_unilateral, cues, common_mistakes, summary) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const x of NEW_EXERCISES) {
+      insEx.run(x.name, x.location, x.unilateral ? 1 : 0, JSON.stringify(x.cues), JSON.stringify(x.mistakes), x.summary);
+      const id = (db.prepare('SELECT id FROM exercises WHERE name = ?').get(x.name) as { id: number }).id;
+      for (const e of x.equip) if (eqId.has(e)) db.prepare('INSERT OR IGNORE INTO exercise_equipment (exercise_id, equipment_id) VALUES (?, ?)').run(id, eqId.get(e)!);
+    }
+    const exId = new Map((db.prepare('SELECT id, name FROM exercises').all() as { id: number; name: string }[]).map((e) => [e.name, e.id]));
+    const insI = db.prepare(`INSERT INTO workout_items (workout_id, position, block, exercise_id, label, sets, reps, duration_s, distance_m, target_zone, rest_s, note)
+      VALUES (?, ?, 'A', ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (const w of REVISED_WORKOUTS) {
+      const cur = db.prepare("SELECT id FROM workouts WHERE name = ? AND source = 'seed'").get(w.name) as { id: number } | undefined;
+      if (!cur) { insertWorkouts(db, [w], exId, now); continue; }
+      db.prepare('UPDATE workouts SET format = ?, intensity = ?, rounds = ?, rest_between_rounds_s = ?, est_minutes = ? WHERE id = ?')
+        .run(w.format, w.intensity, w.rounds ?? null, w.rest ?? null, w.est, cur.id);
+      db.prepare('DELETE FROM workout_items WHERE workout_id = ?').run(cur.id);
+      w.items.forEach((it, i) => insI.run(cur.id, i + 1, it.ex ? exId.get(it.ex)! : null, it.label ?? null, it.sets ?? null, it.reps ?? null,
+        it.duration_s ?? null, it.distance_m ?? null, it.zone ?? null, it.rest_s ?? null, it.note ?? null));
+    }
+    for (const name of REMOVED_WORKOUTS) {
+      for (const w of db.prepare("SELECT id FROM workouts WHERE name = ? AND source = 'seed'").all(name) as { id: number }[]) {
+        const used = db.prepare('SELECT 1 FROM sessions WHERE workout_id = ? LIMIT 1').get(w.id);
+        if (used) db.prepare("UPDATE workouts SET status = 'paused' WHERE id = ?").run(w.id);
+        else db.prepare('DELETE FROM workouts WHERE id = ?').run(w.id);
+      }
+    }
+    // Minuten aller Seed-Workouts aus dem Inhalt (Garmin-Lauf und Ausfahrten ausgenommen: dort gilt die Tageslicht-Schätzung)
+    const ws = db.prepare("SELECT id, format, rounds, rest_between_rounds_s FROM workouts WHERE source = 'seed' AND (runs_on IS NULL OR runs_on NOT IN ('garmin', 'free'))").all() as any[];
+    const items = db.prepare('SELECT sets, reps, duration_s, distance_m, rest_s, note FROM workout_items WHERE workout_id = ?');
+    for (const w of ws) {
+      const its = items.all(w.id) as any[];
+      if (its.length) db.prepare('UPDATE workouts SET est_minutes = ? WHERE id = ?').run(estimateMinutes({ ...w, items: its }), w.id);
+    }
+    db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, now);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+/** true = Datenbank war leer und wurde befüllt. */
+function seedIfEmpty(db: Db): boolean {
   const n = (db.prepare('SELECT COUNT(*) AS n FROM equipment').get() as { n: number }).n;
-  if (n > 0) return;
+  if (n > 0) return false;
   const now = new Date().toISOString();
   db.exec('BEGIN');
   try {
@@ -201,6 +260,7 @@ function seedIfEmpty(db: Db) {
     db.exec('ROLLBACK');
     throw e;
   }
+  return true;
 }
 
 /** Trägt eine Seed-Gruppe einmal nach (Marke in seed_marks), damit bestehende Datenbanken sie bekommen. */
@@ -380,7 +440,11 @@ function insertWorkouts(db: Db, list: WorkoutSeed[], exId: Map<string, number>, 
   const insI = db.prepare(`INSERT INTO workout_items (workout_id, position, block, exercise_id, label, sets, reps, duration_s, distance_m, target_weight_kg, target_zone, rest_s, note)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`);
   for (const w of list) {
-    const r = insW.run(w.name, w.category, w.format, w.location, w.intensity, w.est, w.rounds ?? null, w.rest ?? null, w.status, now, w.hint ?? null, w.runsOn ?? null);
+    // Minuten aus dem Inhalt (wie der Runner abläuft); Garmin-Lauf und Ausfahrten behalten die Tageslicht-Schätzung.
+    const est = w.runsOn === 'garmin' || w.runsOn === 'free' || w.items.length === 0 ? w.est
+      : estimateMinutes({ format: w.format, rounds: w.rounds ?? null, rest_between_rounds_s: w.rest ?? null,
+        items: w.items.map((it) => ({ sets: it.sets ?? null, reps: it.reps ?? null, duration_s: it.duration_s ?? null, distance_m: it.distance_m ?? null, rest_s: it.rest_s ?? null, note: it.note ?? null })) as any });
+    const r = insW.run(w.name, w.category, w.format, w.location, w.intensity, est, w.rounds ?? null, w.rest ?? null, w.status, now, w.hint ?? null, w.runsOn ?? null);
     const wid = Number(r.lastInsertRowid);
     w.items.forEach((it, i) => {
       const ex = it.ex ? exId.get(it.ex) : undefined;

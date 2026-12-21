@@ -74,3 +74,25 @@ export function structureShort(w: W): string {
   const ex = w.format === 'guided' ? plural(w.items.length, 'Schritt', 'Schritte') : plural(w.items.length, 'Übung', 'Übungen');
   return sets.length === 1 && sets[0] > 1 ? `${ex} × ${sets[0]} Sätze` : ex;
 }
+
+/** Geschätzte Dauer in Sekunden aus dem Inhalt, wie der Runner abläuft:
+ *  Wdh. 3 s, Strecke 0,24 s/m (≈ 2:00/500 m), 10 s Wechsel je Satz/Station, „je Seite“ zählt doppelt.
+ *  Pausen: Runden zwischen den Runden; Kraft nach jedem Satz; geführt zwischen den Sätzen. */
+export function estimateSeconds(w: Pick<Workout, 'format' | 'rounds' | 'rest_between_rounds_s' | 'items'>): number {
+  const one = (it: Pick<WorkoutItem, 'reps' | 'duration_s' | 'distance_m' | 'note'>) => {
+    const sides = it.note && /je seite/i.test(it.note) ? 2 : 1;
+    const work = it.duration_s ?? (it.distance_m ? it.distance_m * 0.24 : (it.reps ?? 0) * 3);
+    return work * sides + 10;
+  };
+  if (w.format === 'flow' || w.format === 'circuit') {
+    const r = w.rounds ?? 1;
+    return r * w.items.reduce((a, it) => a + one(it), 0) + (r - 1) * (w.rest_between_rounds_s ?? 0);
+  }
+  return w.items.reduce((a, it) => {
+    const n = it.sets ?? 1;
+    return a + n * one(it) + (w.format === 'strength' ? n : n - 1) * (it.rest_s ?? 0) + (n === 1 && w.format !== 'strength' ? it.rest_s ?? 0 : 0);
+  }, 0);
+}
+
+/** Geschätzte Minuten, gerundet, mindestens 1. */
+export const estimateMinutes = (w: Parameters<typeof estimateSeconds>[0]) => Math.max(1, Math.round(estimateSeconds(w) / 60));

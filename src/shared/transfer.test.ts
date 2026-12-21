@@ -71,3 +71,11 @@ test('plans must reference known workouts; empty or wrong payloads fail early', 
   assert.equal(validateTransfer({ version: 2, workouts: [] }, CTX).ok, false);
   assert.ok(validateTransfer({ plans: [{ name: 'Alt', workouts: ['King Leonidas'] }] }, CTX).ok);
 });
+
+test('import warns when the stated minutes do not match the content', () => {
+  const r = validateTransfer({ workouts: [{ name: 'Dünn', category: 'kettlebell', format: 'flow', location: 'home', intensity: 'easy', est_minutes: 25,
+    rounds: 2, items: [{ exercise: 'Swings', reps: 10 }] }] }, CTX);
+  assert.equal(r.ok, true);
+  assert.ok(r.warnings.some((w) => w.includes('angegeben 25 min')));
+  assert.ok(r.warnings.some((w) => w.includes('zu kurz')));
+});

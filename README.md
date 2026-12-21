@@ -180,6 +180,11 @@ Morgenjob: nicht nötig, der 30-min-Abruf deckt den Morgen ab.
 - Jede Zeile: „3 Sätze × 8 Wdh. · Pause 1 min 30 s nach jedem Satz · Zone 4 · Hinweis“. Wiederholungen immer mit „Wdh.“.
 - Ablauf-Kopf in der Detailansicht, Kurzform auf Kacheln („5 Runden“, „6 Sätze“, „3 Übungen × 3 Sätze“), im Training „Satz 2/6“.
 - `structure-v1`: fehlende Pausen zwischen Sätzen und „je Seite“ in den Seed-Workouts nachgetragen.
+- **Minuten = Inhalt:** `estimateMinutes` (structure.ts) rechnet die Dauer wie der Runner (Wdh. 3 s, 500 m ≈ 2 min, 10 s Wechsel, „je Seite“ doppelt, Pausen je Format).
+  Seed-Workouts bekommen ihre Minuten daraus; der Import warnt bei Abweichung > 35 % und bei Einheiten unter 10 min.
+- `content-v1`: Workouts unter 10 min überarbeitet (KB Basis, KB Halos und Carry, Eigengewicht locker, Mobility Hüfte und Rücken,
+  Mobility Schulter; neuer Inhalt, Status bleibt) oder entfernt (Hyrox kurz zuhause, Mobility Abend; mit Verlauf pausiert).
+  Neue Übungen: Glute Bridge, Ausfallschritt mit Rotation, 90/90 Hüftrotation, Kindhaltung, BWS-Rotation, Wandengel, Band Dislocates.
 
 ## Ton und Ansagen im Training
 

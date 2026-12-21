@@ -37,10 +37,17 @@ export const SEED_SUMMARY: Record<string, string> = {
   "Radfahren Intervall": "Intervall im vorgegebenen Puls fahren, Kadenz hoch halten, Pause locker rollen.",
   "Gravel locker": "Locker in Zone 2 fahren, gleichmäßige Trittfrequenz, ein Gespräch ist möglich.",
   "Hüftbeuger-Dehnung": "Ausfallposition, Becken nach vorn kippen, Hüfte sinken lassen, 40 Sekunden halten.",
-  "Cat-Cow": "Auf allen Vieren Rücken im Atemrhythmus abwechselnd runden und in die Mulde senken."
+  "Cat-Cow": "Auf allen Vieren Rücken im Atemrhythmus abwechselnd runden und in die Mulde senken.",
+  "Glute Bridge": "Rückenlage, Füße aufgestellt, Becken heben bis Knie, Hüfte und Schulter eine Linie bilden, langsam ablassen.",
+  "Ausfallschritt mit Rotation": "Tiefer Ausfallschritt, Hand innen neben den Fuß, Oberkörper zum vorderen Bein aufdrehen, Arm zur Decke.",
+  "90/90 Hüftrotation": "Sitzend, beide Beine 90 Grad gebeugt, Knie abwechselnd zur anderen Seite kippen, Oberkörper aufrecht.",
+  "Kindhaltung": "Knie breit, Po zu den Fersen, Arme lang nach vorn, ruhig in den unteren Rücken atmen.",
+  "BWS-Rotation": "Vierfüßlerstand, eine Hand an den Hinterkopf, Ellbogen nach unten führen, dann zur Decke aufdrehen.",
+  "Wandengel": "Rücken an der Wand, Arme im U an der Wand, langsam nach oben schieben und wieder zurück.",
+  "Band Dislocates": "Band breit greifen, mit gestreckten Armen über den Kopf nach hinten führen und zurück."
 };
 
-export const SEED_EXERCISES: ExSeed[] = [
+const BASE_EXERCISES: ExSeed[] = [
   { name: 'Rows', summary: "Kettlebell in einer Hand, Hüfte flach, Kugel zur Hüfte ziehen und kontrolliert absenken.", location: 'home', cues: ['Rücken gerade, Brust stolz', 'Ellbogen eng am Körper', 'Schulterblatt hinten kurz halten'], mistakes: ['Schwung aus der Hüfte', 'Schulter hochziehen'], equip: ['Kettlebells'] },
   { name: 'Cleans', summary: "Kugel aus dem Schwung hoch in die Rack-Position führen, weich fangen, dann zurück nach unten.", location: 'home', cues: ['Hüftimpuls statt Armzug', 'Kugel eng am Körper führen', 'Weich in Rack-Position fangen'], mistakes: ['Kugel schlägt aufs Handgelenk', 'Arm zieht zu früh'], equip: ['Kettlebells'] },
   { name: 'Swings', summary: "Hüfte nach hinten schieben, Kugel zwischen den Beinen, Hüftstreckung schwingt sie bis Brusthöhe.", location: 'home', cues: ['Explosiver Hip Hinge', 'Knie nur leicht beugen', 'Oben Bauch & Po fest'], mistakes: ['In die Kniebeuge fallen', 'Ins Hohlkreuz gehen'], equip: ['Kettlebells'] },
@@ -77,7 +84,7 @@ export interface WorkoutSeed {
   est: number; rounds?: number; rest?: number; status: WorkoutStatus; items: ItemSeed[]; hint?: string; runsOn?: RunsOn;
 }
 
-export const SEED_WORKOUTS: WorkoutSeed[] = [
+const BASE_WORKOUTS: WorkoutSeed[] = [
   {
     name: 'King Leonidas', category: 'kettlebell', format: 'flow', location: 'home', intensity: 'hard', est: 35, rounds: 5, rest: 150, status: 'active',
     items: [
@@ -117,28 +124,12 @@ export const SEED_WORKOUTS: WorkoutSeed[] = [
     name: 'Studioplan (Platzhalter)', category: 'strength', format: 'strength', location: 'gym', intensity: 'moderate', est: 45, status: 'draft', items: [],
   },
   {
-    name: 'KB Basis', category: 'kettlebell', format: 'flow', location: 'home', intensity: 'moderate', est: 25, rounds: 3, rest: 90, status: 'draft',
-    items: [{ ex: 'Swings', reps: 10 }, { ex: 'Goblet Squats', reps: 10 }, { ex: 'Rows', reps: 10 }],
-  },
-  {
-    name: 'KB Halos und Carry', category: 'kettlebell', format: 'flow', location: 'home', intensity: 'easy', est: 20, rounds: 3, rest: 60, status: 'draft',
-    items: [{ ex: 'Halos (abwechselnd)', reps: 8 }, { ex: 'Kettlebell marschieren', duration_s: 40 }, { ex: 'Pullover', reps: 8 }],
-  },
-  {
     name: 'Hyrox light zuhause', category: 'hyrox', format: 'circuit', location: 'home', intensity: 'moderate', est: 30, rounds: 3, rest: 90, status: 'draft',
     items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern', distance_m: 250 }, { ex: 'Swings', label: 'Kettlebell Swings', reps: 15 }, { ex: 'Goblet Squats', reps: 15 }, { ex: 'Ring Rows', reps: 8 }],
   },
   {
-    name: 'Hyrox kurz zuhause', category: 'hyrox', format: 'circuit', location: 'home', intensity: 'easy', est: 20, rounds: 2, rest: 60, status: 'draft',
-    items: [{ ex: 'Rudern (WaterRower)', label: 'Rudern', distance_m: 250 }, { ex: 'Swings', label: 'Kettlebell Swings', reps: 10 }, { ex: 'Ring Rows', reps: 6 }],
-  },
-  {
     name: 'Eigengewicht Circuit', category: 'bodyweight', format: 'circuit', location: 'any', intensity: 'moderate', est: 25, rounds: 4, rest: 60, status: 'draft',
     items: [{ ex: 'Liegestütze', reps: 10 }, { ex: 'Ausfallschritte (Eigengewicht)', reps: 12 }, { ex: 'Unterarmstütz', duration_s: 40 }],
-  },
-  {
-    name: 'Eigengewicht locker', category: 'bodyweight', format: 'strength', location: 'any', intensity: 'easy', est: 20, status: 'draft',
-    items: [{ ex: 'Liegestütze', reps: 8, sets: 2, rest_s: 60 }, { ex: 'Unterarmstütz', duration_s: 30, sets: 2, rest_s: 60 }],
   },
   {
     name: 'Eigengewicht hart', category: 'bodyweight', format: 'circuit', location: 'any', intensity: 'hard', est: 30, rounds: 5, rest: 45, status: 'draft',
@@ -151,18 +142,6 @@ export const SEED_WORKOUTS: WorkoutSeed[] = [
   {
     name: 'Kickr Intervalle zuhause', category: 'cardio', format: 'guided', location: 'home', intensity: 'hard', est: 30, status: 'draft',
     items: [{ ex: 'Radfahren Intervall', label: 'Radfahren 5 min', duration_s: 300, sets: 4, zone: 'Z4', rest_s: 180 }],
-  },
-  {
-    name: 'Mobility Hüfte und Rücken', category: 'mobility', format: 'guided', location: 'any', intensity: 'easy', est: 15, status: 'draft',
-    items: [{ ex: 'Hüftbeuger-Dehnung', duration_s: 40, sets: 2, note: '1. Satz links, 2. Satz rechts' }, { ex: 'Cat-Cow', reps: 10, sets: 2, rest_s: 20 }],
-  },
-  {
-    name: 'Mobility Schulter', category: 'mobility', format: 'guided', location: 'home', intensity: 'easy', est: 15, status: 'draft',
-    items: [{ ex: 'Terraband Pull-Aparts', reps: 15, sets: 2, rest_s: 30 }, { ex: 'Dead Hang', duration_s: 30, sets: 2, rest_s: 60 }],
-  },
-  {
-    name: 'Mobility Abend', category: 'mobility', format: 'guided', location: 'any', intensity: 'easy', est: 20, status: 'draft',
-    items: [{ ex: 'Hüftbeuger-Dehnung', duration_s: 60, sets: 1, note: '30 s je Seite' }, { ex: 'Cat-Cow', reps: 10, sets: 2, rest_s: 20 }, { ex: 'Dead Hang', duration_s: 30, sets: 1 }],
   },
 ];
 
@@ -251,10 +230,70 @@ export const RETIRED_RIDES = ['Gravel locker unterwegs'];
  *  [Workout, Position, rest_s, note] – nur Seed-Workouts. */
 export const STRUCTURE_FIXES: [string, number, number | null, string | null][] = [
   ['Locker zuhause', 2, 30, null], ['Locker zuhause', 3, 60, null], ['Locker zuhause', 4, 30, 'leicht'],
-  ['Mobility Hüfte und Rücken', 1, null, '1. Satz links, 2. Satz rechts'], ['Mobility Hüfte und Rücken', 2, 20, null],
-  ['Mobility Schulter', 1, 30, null], ['Mobility Schulter', 2, 60, null],
-  ['Mobility Abend', 1, null, '30 s je Seite'], ['Mobility Abend', 2, 20, null],
   ['Hyrox zuhause', 3, null, 'beide Beine zusammen'],
   ['Rudern 5 × 2:00', 1, 60, '24–26 Schläge/min, in der Pause locker weiterrudern'],
   ['Rudern Hoch Aerob 6 × 2:30', 1, 60, '24–26 Schläge/min, in der Pause locker weiterrudern'],
 ];
+
+/** Neue Übungen (content-v1): Mobility und Eigengewicht, ohne Sprünge und ohne Laufen. */
+export const NEW_EXERCISES: ExSeed[] = [
+  { name: 'Glute Bridge', summary: 'Rückenlage, Füße aufgestellt, Becken heben bis Knie, Hüfte und Schulter eine Linie bilden, langsam ablassen.',
+    location: 'both', cues: ['Fersen in den Boden drücken', 'Oben den Po anspannen', 'Rippen unten lassen'], mistakes: ['Hohlkreuz oben'], equip: [] },
+  { name: 'Ausfallschritt mit Rotation', summary: 'Tiefer Ausfallschritt, Hand innen neben den Fuß, Oberkörper zum vorderen Bein aufdrehen, Arm zur Decke.',
+    location: 'both', unilateral: true, cues: ['Hinteres Bein lang', 'Blick folgt der Hand', 'Ruhig weiteratmen'], mistakes: ['Hüfte kippt weg'], equip: [] },
+  { name: '90/90 Hüftrotation', summary: 'Sitzend, beide Beine 90 Grad gebeugt, Knie abwechselnd zur anderen Seite kippen, Oberkörper aufrecht.',
+    location: 'both', cues: ['Aufrecht sitzen', 'Langsam wechseln', 'Hände dürfen hinten stützen'], mistakes: ['Rundrücken'], equip: [] },
+  { name: 'Kindhaltung', summary: 'Knie breit, Po zu den Fersen, Arme lang nach vorn, ruhig in den unteren Rücken atmen.',
+    location: 'both', cues: ['Arme lang nach vorn', 'Stirn ablegen', 'Tief in den Bauch atmen'], mistakes: ['Schultern hochgezogen'], equip: [] },
+  { name: 'BWS-Rotation', summary: 'Vierfüßlerstand, eine Hand an den Hinterkopf, Ellbogen nach unten führen, dann zur Decke aufdrehen.',
+    location: 'both', unilateral: true, cues: ['Becken bleibt still', 'Beim Aufdrehen ausatmen', 'Blick folgt dem Ellbogen'], mistakes: ['Drehung aus der Hüfte'], equip: [] },
+  { name: 'Wandengel', summary: 'Rücken an der Wand, Arme im U an der Wand, langsam nach oben schieben und wieder zurück.',
+    location: 'both', cues: ['Unterer Rücken an der Wand', 'Handrücken bleiben an der Wand', 'Langsam bewegen'], mistakes: ['Hohlkreuz'], equip: [] },
+  { name: 'Band Dislocates', summary: 'Band breit greifen, mit gestreckten Armen über den Kopf nach hinten führen und zurück.',
+    location: 'home', cues: ['Arme gestreckt', 'Griff breit genug wählen', 'Rippen unten lassen'], mistakes: ['Schultern ziehen hoch'], equip: ['Terrabänder'] },
+];
+
+/** Überarbeitete Workouts (content-v1): vorher unter 10 min, jetzt mit sinnvollem Umfang. Minuten = estimateMinutes. */
+export const REVISED_WORKOUTS: WorkoutSeed[] = [
+  {
+    name: 'KB Basis', category: 'kettlebell', format: 'flow', location: 'home', intensity: 'moderate', est: 17, rounds: 4, rest: 90, status: 'draft',
+    items: [{ ex: 'Swings', reps: 15 }, { ex: 'Goblet Squats', reps: 10 }, { ex: 'Rows', reps: 8, note: 'je Seite' }, { ex: 'Halos (abwechselnd)', reps: 8 }, { ex: 'Liegestütze', reps: 8 }],
+  },
+  {
+    name: 'KB Halos und Carry', category: 'kettlebell', format: 'flow', location: 'home', intensity: 'easy', est: 15, rounds: 4, rest: 60, status: 'draft',
+    items: [{ ex: 'Halos (abwechselnd)', reps: 10 }, { ex: 'Kettlebell marschieren', duration_s: 60 }, { ex: 'Pullover', reps: 10 }, { ex: 'Glute Bridge', reps: 12 }],
+  },
+  {
+    name: 'Eigengewicht locker', category: 'bodyweight', format: 'strength', location: 'any', intensity: 'easy', est: 15, status: 'draft',
+    items: [
+      { ex: 'Liegestütze', reps: 8, sets: 3, rest_s: 60 }, { ex: 'Ausfallschritte (Eigengewicht)', reps: 8, sets: 3, rest_s: 60, note: 'je Seite' },
+      { ex: 'Glute Bridge', reps: 12, sets: 3, rest_s: 45 }, { ex: 'Unterarmstütz', duration_s: 30, sets: 3, rest_s: 45 },
+    ],
+  },
+  {
+    name: 'Mobility Hüfte und Rücken', category: 'mobility', format: 'guided', location: 'any', intensity: 'easy', est: 12, status: 'draft',
+    items: [
+      { ex: 'Cat-Cow', reps: 10, sets: 2, rest_s: 20 },
+      { ex: 'Ausfallschritt mit Rotation', reps: 5, sets: 2, rest_s: 20, note: 'je Seite' },
+      { ex: 'Hüftbeuger-Dehnung', duration_s: 40, sets: 2, rest_s: 10, note: 'je Seite' },
+      { ex: '90/90 Hüftrotation', reps: 8, sets: 2, rest_s: 20 },
+      { ex: 'Glute Bridge', reps: 12, sets: 2, rest_s: 30 },
+      { ex: 'Kindhaltung', duration_s: 60 },
+    ],
+  },
+  {
+    name: 'Mobility Schulter', category: 'mobility', format: 'guided', location: 'home', intensity: 'easy', est: 12, status: 'draft',
+    items: [
+      { ex: 'Terraband Pull-Aparts', reps: 15, sets: 2, rest_s: 30 },
+      { ex: 'Band Dislocates', reps: 10, sets: 2, rest_s: 30 },
+      { ex: 'Wandengel', reps: 10, sets: 2, rest_s: 30 },
+      { ex: 'BWS-Rotation', reps: 6, sets: 2, rest_s: 20, note: 'je Seite' },
+      { ex: 'Dead Hang', duration_s: 30, sets: 2, rest_s: 60 },
+    ],
+  },
+];
+/** Unter 10 min und nur ein Doppel anderer Workouts: entfernt (mit Verlauf: pausiert). */
+export const REMOVED_WORKOUTS = ['Hyrox kurz zuhause', 'Mobility Abend'];
+
+export const SEED_WORKOUTS: WorkoutSeed[] = [...BASE_WORKOUTS, ...REVISED_WORKOUTS];
+export const SEED_EXERCISES: ExSeed[] = [...BASE_EXERCISES, ...NEW_EXERCISES];

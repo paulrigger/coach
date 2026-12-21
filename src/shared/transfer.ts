@@ -2,6 +2,7 @@
 // Rein und getestet: prüft ein Paket gegen den Bestand und liefert Fehler, Hinweise und eine bereinigte Fassung.
 // Übungen und Geräte werden über ihren Namen referenziert, Workouts in Plänen ebenso.
 import type { Category, Format, Intensity, RunsOn, WorkoutLocation } from './types.ts';
+import { estimateMinutes } from './structure.ts';
 
 export const TRANSFER_VERSION = 1;
 
@@ -176,6 +177,12 @@ export function validateTransfer(raw: unknown, ctx: TransferContext): TransferRe
     }
     if (w.runs_on === 'smartrow' && !w.hint) errors.push(`${at}: SmartRow-Einheiten brauchen im hint das exakte Preset (Grundidee: nichts im Builder anlegen).`);
     if (w.location === 'gym' && w.category !== 'strength') warnings.push(`${at}: Studio-Workout, aber Kategorie ${w.category}.`);
+    if (w.runs_on !== 'garmin' && w.runs_on !== 'free' && Number.isInteger(w.est_minutes) && w.items.every((x) => x && typeof x === 'object')) {
+      const calc = estimateMinutes({ format: w.format, rounds: w.rounds ?? null, rest_between_rounds_s: w.rest_between_rounds_s ?? null,
+        items: w.items.map((x) => ({ sets: x.sets ?? null, reps: x.reps ?? null, duration_s: x.duration_s ?? null, distance_m: x.distance_m ?? null, rest_s: x.rest_s ?? null, note: x.note ?? null })) as any });
+      if (Math.abs(calc - w.est_minutes) > Math.max(5, w.est_minutes * 0.35)) warnings.push(`${at}: angegeben ${w.est_minutes} min, aus dem Inhalt gerechnet ~${calc} min.`);
+      if (calc < 10 && w.category !== 'mobility') warnings.push(`${at}: nur ~${calc} min, eher zu kurz für eine eigene Einheit.`);
+    }
     outW.push({
       name: w.name.trim(), category: w.category, format: w.format, location: w.location, intensity: w.intensity, est_minutes: w.est_minutes,
       rounds: w.rounds ?? null, rest_between_rounds_s: w.rest_between_rounds_s ?? null, hint: w.hint?.trim() || null, runs_on: w.runs_on ?? null,
