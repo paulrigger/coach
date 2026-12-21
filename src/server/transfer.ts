@@ -1,5 +1,5 @@
 // Import/Export im Austauschformat (src/shared/transfer.ts) und Pläne.
-// Import legt alles als Entwurf an (Workouts draft, Pläne draft). Nichts wird automatisch aktiv, überschrieben oder gelöscht.
+// Import legt alles als Entwurf an (Workouts draft, Pläne draft). Pläne werden nach Datum aktiv bzw. pausiert (applyPlanDates); nichts wird überschrieben oder gelöscht.
 import type { Db } from './db.ts';
 import { loadBootstrap } from './service.ts';
 import { TRANSFER_VERSION, validateTransfer, type TransferPayload, type TransferResult } from '../shared/transfer.ts';
@@ -85,6 +85,19 @@ export function listPlans(db: Db): PlanView[] {
   const plans = db.prepare('SELECT * FROM plans ORDER BY COALESCE(valid_from, \'9999\') DESC, id DESC').all() as any[];
   const pw = db.prepare('SELECT w.id, w.name, w.status FROM plan_workouts pw JOIN workouts w ON w.id = pw.workout_id WHERE pw.plan_id = ? AND w.deleted_at IS NULL ORDER BY w.name');
   return plans.map((p) => ({ id: p.id, name: p.name, valid_from: p.valid_from, valid_to: p.valid_to, status: p.status, workouts: pw.all(p.id) as any[] }));
+}
+
+/**
+ * Pläne nach Datum: Entwurf mit Beginn heute oder früher wird aktiv (mit seinen Workouts), aktiver Plan mit Ende vor heute
+ * wird pausiert. Von Hand pausierte Pläne bleiben, wie sie sind. Idempotent; läuft bei jedem Laden der App.
+ * Gibt die Anzahl der Änderungen zurück.
+ */
+export function applyPlanDates(db: Db, today: string): number {
+  const due = db.prepare("SELECT id FROM plans WHERE status = 'draft' AND valid_from IS NOT NULL AND valid_from <= ? AND (valid_to IS NULL OR valid_to >= ?)").all(today, today) as { id: number }[];
+  const ended = db.prepare("SELECT id FROM plans WHERE status = 'active' AND valid_to IS NOT NULL AND valid_to < ?").all(today) as { id: number }[];
+  for (const p of due) setPlanStatus(db, p.id, 'active');
+  for (const p of ended) setPlanStatus(db, p.id, 'paused');
+  return due.length + ended.length;
 }
 
 /** Plan aktivieren: Plan und seine Workouts werden aktiv. Pausieren: nur der Plan, die Workouts bleiben, wie sie sind. */

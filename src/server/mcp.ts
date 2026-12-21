@@ -82,13 +82,17 @@ export function mcpTools(db: Db): Tool[] {
     },
     {
       name: 'get_exercises',
-      description: 'Alle Übungen mit Ort, Geräten und Stichworten. Vorhandene Übungen in neuen Workouts wiederverwenden.',
-      inputSchema: obj({}),
+      description: 'Übungen mit Ort, Geräten und Stichworten. Standard: nur Übungen aus aktiven oder Entwurf-Workouts (weniger Ballast; '
+        + 'vorhandene wiederverwenden). all: true liefert alle, auch ungenutzte. Vor create_exercise hier prüfen.',
+      inputSchema: obj({ all: { type: 'boolean', default: false } }),
       annotations: READ,
-      run: () => {
+      run: (a) => {
         const b = boot();
         const eq = new Map(b.equipment.map((e) => [e.id, e.name]));
-        return b.exercises.map((x) => ({ name: x.name, location: x.location, equipment: x.equipment_ids.map((id) => eq.get(id)), summary: x.summary, cues: x.cues }));
+        const used = new Set((db.prepare(`SELECT DISTINCT wi.exercise_id AS id FROM workout_items wi JOIN workouts w ON w.id = wi.workout_id
+          WHERE w.deleted_at IS NULL AND w.status IN ('active', 'draft') AND wi.exercise_id IS NOT NULL`).all() as { id: number }[]).map((r) => r.id));
+        const list = a.all === true ? b.exercises : b.exercises.filter((x) => used.has(x.id));
+        return list.map((x) => ({ name: x.name, location: x.location, equipment: x.equipment_ids.map((id) => eq.get(id)), summary: x.summary, cues: x.cues }));
       },
     },
     {

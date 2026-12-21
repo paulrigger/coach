@@ -9,7 +9,7 @@ Code: `src/server/mcp.ts`, Tests: `src/server/mcp.test.ts`. Format der Pakete: `
 |---|---|---|
 | `list_workouts` | lesen | Workouts mit Status, Geräten, Anzahl Einheiten, zuletzt, Ø-RPE, Daumen. Filter `status`, `category` |
 | `get_workout` | lesen | ein Workout mit allen Schritten (`name`) |
-| `get_exercises` | lesen | Übungen mit Ort, Geräten, Stichworten |
+| `get_exercises` | lesen | Übungen mit Ort, Geräten, Stichworten; Standard nur aus aktiven/Entwurf-Workouts, `all: true` für alle |
 | `get_equipment` | lesen | Geräte mit Art, Standort, aktiv, mitnehmbar, Gewichten |
 | `get_sessions` | lesen | Verlauf der letzten `days` Tage (Standard 30): Workout, Dauer, RPE, Sterne (1–5), Daumen, Notiz |
 | `get_progress` | lesen | Fortschritt je Übung: Sätze, beste und Gesamtwiederholungen, Gewicht, Zeit je Trainingstag; erste und letzte Sitzung (`days`, `exercise`) |
@@ -17,7 +17,7 @@ Code: `src/server/mcp.ts`, Tests: `src/server/mcp.test.ts`. Format der Pakete: `
 | `check_import` | lesen | Paket prüfen, ohne zu speichern |
 | `create_exercise` | anlegen | `name`, `location`, optional `equipment`, `cues`, `mistakes`, `summary`, `unilateral`; sofort in der Übungsliste (Übungen haben keinen Entwurfsstatus), vorhandene Namen werden abgelehnt |
 | `create_workout` | anlegen | `workout` (+ optional neue `exercises`) als **Entwurf** |
-| `create_plan` | anlegen | `plan` (+ optional `workouts`, `exercises`) als **Entwurf** |
+| `create_plan` | anlegen | `plan` (+ optional `workouts`, `exercises`) als **Entwurf**. Mit `valid_from` wird er automatisch aktiv, sobald der Zeitraum beginnt; ein aktiver Plan mit vorbeigegangenem `valid_to` wird pausiert. Von Hand pausierte Pläne bleiben pausiert. |
 
 Kein Lösch-, Aktivier- oder Änderungswerkzeug. Übernehmen, Aktivieren und Pausieren macht Paul in der App.
 Die Grundidee wird beim Anlegen geprüft (siehe Austauschformat); Verstöße kommen als Werkzeugfehler zurück, gespeichert wird dann nichts.

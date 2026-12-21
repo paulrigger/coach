@@ -9,7 +9,8 @@ import { buildPayload, isBikeWorkout, mywhooshConfigured, uploadToMyWhoosh } fro
 import { getWeather } from './weather.ts';
 import { geocode, getWeatherPlace, setWeatherPlace, validPlace } from './settings.ts';
 import { whereIs } from './where.ts';
-import { checkTransfer, exportTransfer, importTransfer, listPlans, setPlanStatus } from './transfer.ts';
+import { applyPlanDates, checkTransfer, exportTransfer, importTransfer, listPlans, setPlanStatus } from './transfer.ts';
+import { viennaDay } from '../shared/activity.ts';
 import { registerMcp } from './mcp.ts';
 import { outdoorCheck } from '../shared/weather.ts';
 import { EQUIPMENT_CATEGORIES, type DayLocation, type SessionPayload } from '../shared/types.ts';
@@ -23,7 +24,7 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
 
   app.get('/api/health', async () => ({ ok: true }));
 
-  app.get('/api/bootstrap', async () => loadBootstrap(db));
+  app.get('/api/bootstrap', async () => { applyPlanDates(db, viennaDay(new Date().toISOString())); return loadBootstrap(db); });
 
   app.put<{ Params: { id: string }; Body: Partial<{ name: string; active: boolean; location: string; weights_kg: number[]; portable: boolean | null; category: string }> }>(
     '/api/equipment/:id',
@@ -146,7 +147,7 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   });
 
   // Pläne: anzeigen, aktivieren (Plan + seine Workouts), pausieren. Kein Löschen.
-  app.get('/api/plans', async () => listPlans(db));
+  app.get('/api/plans', async () => { applyPlanDates(db, viennaDay(new Date().toISOString())); return listPlans(db); });
   app.put<{ Params: { id: string }; Body: { status?: string } }>('/api/plans/:id', async (req, reply) => {
     const status = req.body?.status;
     if (status !== 'active' && status !== 'paused') return reply.code(400).send({ error: 'bad status' });
