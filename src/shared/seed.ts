@@ -1,7 +1,7 @@
 // Startdaten: Geräte, Übungen, Workouts. Nur beim ersten Start in die DB geschrieben.
 import type { Equipment, Exercise, Workout, WorkoutItem, WorkoutLocation, Category, Format, Intensity, WorkoutStatus } from './types.ts';
 
-export const SEED_EQUIPMENT: Omit<Equipment, 'id'>[] = [
+export const SEED_EQUIPMENT: Omit<Equipment, 'id' | 'portable'>[] = [
   { name: 'Kettlebells', category: 'kettlebell', location: 'home', weights_kg: [12, 14, 16, 18, 20], active: true },
   { name: 'Klimmzugstange', category: 'bar', location: 'home', weights_kg: [], active: true },
   { name: 'Terrabänder', category: 'bands', location: 'home', weights_kg: [], active: true },

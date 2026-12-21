@@ -4,7 +4,7 @@ import { carryKey, isPortable, usableEquipment, workoutFits } from './place.ts';
 import type { Equipment } from './types.ts';
 
 const eq = (id: number, name: string, category: string, location: Equipment['location'], active = true): Equipment =>
-  ({ id, name, category, location, weights_kg: [], active });
+  ({ id, name, category, location, weights_kg: [], active, portable: null });
 const EQ = [
   eq(1, 'Kettlebells', 'kettlebell', 'home'),
   eq(2, 'WaterRower', 'rower', 'home'),
@@ -45,4 +45,10 @@ test('workouts: bodyweight fits everywhere, gym only in the studio, equipment mu
 test('carry key is order-free and empty at home', () => {
   assert.equal(carryKey('away', [5, 1, 5]), '1,5');
   assert.equal(carryKey('home', [5, 1]), '');
+});
+
+test('portable: own setting wins over automatic, gym never', () => {
+  assert.equal(isPortable({ ...EQ[1], portable: true }), true); // Rudergerät „mitnehmen“ = erlaubt, wenn gewollt
+  assert.equal(isPortable({ ...EQ[0], portable: false }), false); // Kettlebells bleiben daheim
+  assert.equal(isPortable({ ...EQ[3], portable: true }), false); // Studio nie
 });

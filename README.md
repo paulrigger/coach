@@ -99,6 +99,8 @@ Täglich per Cron, z. B. um 03:20:
 - **Zuhause** ist alles da (aktive Geräte außer Studio). **Unterwegs** fragt Heute einmal am Tag „Was hast du dabei?“.
   Zur Auswahl stehen mobile Geräte (`src/shared/place.ts`: Ort „Unterwegs“ oder Kettlebell, Bänder, Ringe, Schuhe, Räder).
   Vorschläge kommen nur für Workouts, deren Geräte dabei sind. Draußen-Einheiten (Ort „unterwegs“) brauchen zusätzlich passendes Wetter.
+- **Heute:** Garmin und Wetter sind je eine Zeile; Antippen klappt auf (Begründung und Belastungsfokus bzw. stündlicher Rest des Tages mit Regenwahrscheinlichkeit).
+- **Geräte** unter Einstellungen antippen: Name, Standort (Zuhause/Unterwegs/Studio), Mobil (Auto/Ja/Nein, Spalte `equipment.portable`, leer = Auto) und Gewichte.
 - **Wetter-Standort** unter Einstellungen (Open-Meteo-Ortssuche), gespeichert in `settings`. Reihenfolge: App > `FORECAST_LAT/LON` > Lustenau.
   `WEATHER=0` schaltet den Abruf ab (Tests).
 - Laufen: Gerät „Laufschuhe“ und eine Einheit „Laufen“ (`runs_on = garmin`, ohne Pace, Dauer oder Intervalle).
@@ -109,9 +111,13 @@ Täglich per Cron, z. B. um 03:20:
 
 iPhone-Größe (390 × 844), lokaler Testserver mit simuliertem Wetter (7 °C, Sonnenuntergang in 2,4 h; die Uhrzeit ist nicht echt).
 
-| Zuhause | Unterwegs: Was hast du dabei? | Unterwegs: Vorschläge |
+| Zuhause (Garmin und Wetter kompakt) | Garmin und Wetter aufgeklappt | Gerät bearbeiten |
 |---|---|---|
-| ![Heute zuhause](docs/screenshots/heute-zuhause.png) | ![Dabei-Auswahl](docs/screenshots/heute-unterwegs-dabei.png) | ![Vorschläge unterwegs](docs/screenshots/heute-unterwegs-vorschlaege.png) |
+| ![Heute zuhause](docs/screenshots/heute-zuhause.png) | ![Aufgeklappt](docs/screenshots/heute-garmin-wetter-offen.png) | ![Gerät bearbeiten](docs/screenshots/einstellungen-geraet-bearbeiten.png) |
+
+| Unterwegs: Was hast du dabei? | Unterwegs: Vorschläge |
+|---|---|
+| ![Dabei-Auswahl](docs/screenshots/heute-unterwegs-dabei.png) | ![Vorschläge unterwegs](docs/screenshots/heute-unterwegs-vorschlaege.png) |
 
 | Laufen: Garmin-Tagesvorschlag | Laufen: Detail | Einstellungen: Ortssuche | Einstellungen: Standort gewählt |
 |---|---|---|---|

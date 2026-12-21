@@ -10,7 +10,7 @@ const parseJson = <T>(s: string, fallback: T): T => { try { return JSON.parse(s)
 export function loadBootstrap(db: Db): Bootstrap {
   const equipment: Equipment[] = (db.prepare('SELECT * FROM equipment ORDER BY id').all() as any[]).map((r) => ({
     id: r.id, name: r.name, category: r.category, location: r.location,
-    weights_kg: parseJson<number[]>(r.weights_kg, []), active: r.active === 1,
+    weights_kg: parseJson<number[]>(r.weights_kg, []), active: r.active === 1, portable: r.portable === null || r.portable === undefined ? null : r.portable === 1,
   }));
   const exEq = new Map<number, number[]>();
   for (const r of db.prepare('SELECT exercise_id, equipment_id FROM exercise_equipment').all() as any[]) {

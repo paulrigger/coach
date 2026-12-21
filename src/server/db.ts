@@ -155,6 +155,7 @@ function migrateColumns(db: Db) {
     const upd = db.prepare('UPDATE workouts SET hint = ? WHERE name = ? AND hint IS NULL');
     for (const w of SEED_ROWING) if (w.hint) upd.run(w.hint, w.name);
   }
+  if (!cols('equipment').includes('portable')) db.exec('ALTER TABLE equipment ADD COLUMN portable INTEGER');
   if (!cols('workouts').includes('runs_on')) {
     db.exec('ALTER TABLE workouts ADD COLUMN runs_on TEXT');
     // Bestehende Rudereinheiten mit SmartRow-Hinweis laufen in SmartRow.

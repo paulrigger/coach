@@ -173,3 +173,20 @@ test('away: only workouts for what I carry; home equipment like the rower never 
   const bad = await app.inject({ method: 'GET', url: '/api/suggestions?location=away&carry=abc', headers: hdr });
   assert.equal(bad.statusCode, 400);
 });
+
+test('equipment edit: location and portable change, bad values rejected', async () => {
+  const b = await boot();
+  const kb = b.equipment.find((e) => e.name === 'Kettlebells')!;
+  const hdr = { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' };
+  const put = (payload: object) => app.inject({ method: 'PUT', url: `/api/equipment/${kb.id}`, headers: hdr, payload });
+  assert.equal((await put({ location: 'away', portable: false })).statusCode, 200);
+  let e = (await boot()).equipment.find((x) => x.id === kb.id)!;
+  assert.equal(e.location, 'away');
+  assert.equal(e.portable, false);
+  assert.equal((await put({ portable: null, location: 'home' })).statusCode, 200);
+  e = (await boot()).equipment.find((x) => x.id === kb.id)!;
+  assert.equal(e.portable, null);
+  assert.equal((await put({ location: 'mars' })).statusCode, 400);
+  assert.equal((await put({ name: '  ' })).statusCode, 400);
+  assert.equal((await put({ portable: 'ja' })).statusCode, 400);
+});

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Bootstrap, Equipment } from '../../../src/shared/types.ts';
 import { api, type GeoResult, type WeatherPlace } from '../lib/api.ts';
-import { isPortable } from '../../../src/shared/place.ts';
+import { autoPortable, isPortable } from '../../../src/shared/place.ts';
 
 /** Standort fürs Wetter: Ort suchen (Open-Meteo), antippen, gespeichert. Standard ist Lustenau. */
 function WeatherPlaceSection({ offline, onSaved }: { offline: boolean; onSaved: () => void }) {
@@ -60,11 +60,56 @@ function WeatherPlaceSection({ offline, onSaved }: { offline: boolean; onSaved: 
 
 interface Props { boot: Bootstrap & { cached: boolean }; reload: () => void; onLogout: () => void; onBack: () => void }
 
+const LOC_TEXT = { home: 'ZUHAUSE', gym: 'STUDIO', away: 'UNTERWEGS' } as const;
+
+/** Gerät bearbeiten: Name, Standort, mitnehmbar, Gewichte. Speichern schickt alles auf einmal. */
+function EquipmentEditor({ e, onSave, onCancel, disabled }: {
+  e: Equipment; disabled: boolean;
+  onSave: (body: { name: string; location: Equipment['location']; portable: boolean | null; weights_kg: number[] }) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(e.name);
+  const [loc, setLoc] = useState<Equipment['location']>(e.location);
+  const [portable, setPortable] = useState<'auto' | 'yes' | 'no'>(e.portable === null ? 'auto' : e.portable ? 'yes' : 'no');
+  const [kg, setKg] = useState(e.weights_kg.join(', '));
+  const auto = autoPortable({ category: e.category, location: loc });
+  const save = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const weights = kg.split(',').map((x) => Number(x.trim().replace(',', '.'))).filter((x) => x > 0);
+    onSave({ name: name.trim(), location: loc, portable: portable === 'auto' ? null : portable === 'yes', weights_kg: weights });
+  };
+  return (
+    <form className="eedit stack" onSubmit={save}>
+      <label className="mono label">NAME<input value={name} onChange={(ev) => setName(ev.target.value)} required /></label>
+      <div className="mono label">STANDORT</div>
+      <div className="seg" role="group" aria-label="Standort">
+        {(['home', 'away', 'gym'] as const).map((l) => (
+          <button type="button" key={l} className={`chip wide ${loc === l ? 'on' : ''}`} aria-pressed={loc === l} onClick={() => setLoc(l)}>{LOC_TEXT[l]}</button>
+        ))}
+      </div>
+      {loc !== 'gym' && (<>
+        <div className="mono label">MOBIL · UNTERWEGS ZUR AUSWAHL</div>
+        <div className="seg" role="group" aria-label="Mobil">
+          {([['auto', `AUTO (${auto ? 'JA' : 'NEIN'})`], ['yes', 'JA'], ['no', 'NEIN']] as const).map(([k, t]) => (
+            <button type="button" key={k} className={`chip wide ${portable === k ? 'on' : ''}`} aria-pressed={portable === k} onClick={() => setPortable(k)}>{t}</button>
+          ))}
+        </div>
+      </>)}
+      <label className="mono label">GEWICHTE KG (KOMMA, LEER = KEINE)<input value={kg} onChange={(ev) => setKg(ev.target.value)} inputMode="decimal" placeholder="z. B. 12, 16, 20" /></label>
+      <div className="row-gap">
+        <button className="btn btn-ghost" type="button" onClick={onCancel}>ABBRECHEN</button>
+        <button className="btn btn-paper" type="submit" disabled={disabled || !name.trim()}>SPEICHERN</button>
+      </div>
+    </form>
+  );
+}
+
 export function Settings({ boot, reload, onLogout, onBack }: Props) {
   const [err, setErr] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [newLoc, setNewLoc] = useState<'home' | 'gym' | 'away'>('home');
   const [newKg, setNewKg] = useState('');
+  const [editId, setEditId] = useState<number | null>(null);
   const offline = boot.cached;
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -74,16 +119,6 @@ export function Settings({ boot, reload, onLogout, onBack }: Props) {
     }
   };
 
-  const rename = (e: Equipment) => {
-    const name = window.prompt('Name des Geräts', e.name);
-    if (name && name.trim() && name !== e.name) void run(() => api.saveEquipment(e.id, { name: name.trim() }));
-  };
-  const editWeights = (e: Equipment) => {
-    const raw = window.prompt('Verfügbare Gewichte in kg (Komma)', e.weights_kg.join(', '));
-    if (raw === null) return;
-    const list = raw.split(',').map((x) => Number(x.trim())).filter((x) => x > 0);
-    void run(() => api.saveEquipment(e.id, { weights_kg: list }));
-  };
 
   const add = async (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -95,23 +130,28 @@ export function Settings({ boot, reload, onLogout, onBack }: Props) {
 
   return (
     <div className="screen">
-      <button className="link mono" onClick={onBack}>← HEUTE</button>
+      <button className="link mono pad-x" onClick={onBack}>← HEUTE</button>
       <WeatherPlaceSection offline={offline} onSaved={reload} />
-      <h1 className="display huge">GERÄTE</h1>
-      <p className="mono small dim">Ein abgewähltes Gerät löscht nichts. Workouts, die es brauchen, werden nur ausgeblendet.
+      <h1 className="display huge pad-x">GERÄTE</h1>
+      <p className="mono small dim pad-x">Antippen zum Bearbeiten. AUS blendet Workouts mit dem Gerät aus, gelöscht wird nichts.
         Zuhause ist alles da. Unterwegs fragt Heute, was du dabei hast (Geräte mit MOBIL).</p>
       {offline && <p className="mono small warn">OFFLINE · ÄNDERUNGEN NUR MIT VERBINDUNG</p>}
       {err && <p className="mono small warn">{err}</p>}
       {boot.equipment.map((e) => (
-        <div key={e.id} className="erow">
-          <button className="erow-name" onClick={() => rename(e)}>
-            <span className="display">{e.name}</span>
-            <span className="mono small dim">{e.location === 'home' ? 'ZUHAUSE' : e.location === 'gym' ? 'STUDIO' : 'UNTERWEGS'}
-              {e.weights_kg.length ? ` · ${e.weights_kg.join('/')} KG` : ''}{isPortable(e) ? ' · MOBIL' : ''}</span>
-          </button>
-          {e.weights_kg.length > 0 && <button className="btn btn-small" onClick={() => editWeights(e)} disabled={offline}>KG</button>}
-          <button className={`btn btn-small ${e.active ? 'btn-paper' : ''}`} onClick={() => run(() => api.saveEquipment(e.id, { active: !e.active }))}
-            disabled={offline} aria-pressed={e.active}>{e.active ? 'AN' : 'AUS'}</button>
+        <div key={e.id} className={`erow-wrap ${editId === e.id ? 'editing' : ''}`}>
+          <div className="erow">
+            <button className="erow-name" onClick={() => setEditId(editId === e.id ? null : e.id)} aria-expanded={editId === e.id} disabled={offline}>
+              <span className="display">{e.name}</span>
+              <span className="mono small dim">{LOC_TEXT[e.location]}
+                {e.weights_kg.length ? ` · ${e.weights_kg.join('/')} KG` : ''}{isPortable(e) ? ' · MOBIL' : ''}</span>
+            </button>
+            <button className={`btn btn-small ${e.active ? 'btn-paper' : ''}`} onClick={() => run(() => api.saveEquipment(e.id, { active: !e.active }))}
+              disabled={offline} aria-pressed={e.active}>{e.active ? 'AN' : 'AUS'}</button>
+          </div>
+          {editId === e.id && (
+            <EquipmentEditor e={e} disabled={offline} onCancel={() => setEditId(null)}
+              onSave={(body) => { setEditId(null); void run(() => api.saveEquipment(e.id, body)); }} />
+          )}
         </div>
       ))}
 

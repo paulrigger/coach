@@ -6,6 +6,7 @@ import { isPortable } from '../../../src/shared/place.ts';
 import type { DayLocation } from '../../../src/shared/types.ts';
 import { ageText, CAT_LABEL, FORMAT_LABEL, INTENSITY_BARS, INTENSITY_LABEL, RUNS_ON_LABEL } from '../lib/util.ts';
 import { wmoLabel } from '../../../src/shared/weather.ts';
+import { WxIcon } from '../lib/wx.tsx';
 import type { SessionRecord } from '../lib/sessions.ts';
 
 interface Props {
@@ -17,70 +18,104 @@ interface Props {
   wx: WeatherInfo | null;
 }
 
-/** Belastungsfokus aus Garmin: Ist-Last je Stufe gegen den Zielbereich (4 Wochen). */
+/** Garmin kompakt: eine Zeile mit den drei Werten. Antippen klappt Begründung und Belastungsfokus auf. */
 function GarminPanel({ s, cachedNote }: { s: Suggestion; cachedNote: string }) {
+  const [open, setOpen] = useState(false);
   const word = { below: 'ZU GERING', within: 'IM ZIEL', above: 'ZU HOCH' } as const;
   const g = s.garmin;
   const items = g.load;
-  const Metric = ({ label, value }: { label: string; value: string }) => (
-    <span className="garmin-metric">
-      <span className="mono label">{label}</span>
-      <span className="display">{value}</span>
-    </span>
-  );
+  const num = (v: number | null, unit = '') => (v === null ? '—' : `${Math.round(v)}${unit}`);
+  const off = items?.find((l) => l.status !== 'within');
   return (
-    <section className={`garmin-panel ${g.stale || !g.available ? 'stale' : ''}`}>
-      <div className="garmin-head mono">
-        <span>{ageText(g.ageH)}{g.stale ? ' · ÄLTER ALS 24 H' : ''}</span>
-        {cachedNote && <span className="dim">{cachedNote}</span>}
-      </div>
-      <div className="garmin-metrics">
-        <Metric label="READINESS" value={g.readiness === null ? '—' : String(Math.round(g.readiness))} />
-        <Metric label="SCHLAF" value={g.sleepScore === null ? '—' : String(Math.round(g.sleepScore))} />
-        <Metric label="ERHOLUNG" value={g.recoveryTimeH === null ? '—' : `${Math.round(g.recoveryTimeH)} h`} />
-      </div>
-      <p className="garmin-reason">{s.reason}.</p>
-      {items && (
-        <div className="load-focus">
-          <span className="mono label">BELASTUNGSFOKUS · 4 WOCHEN</span>
-          {items.map((l) => {
-            const scale = Math.max(l.max, l.load) * 1.1 || 1;
-            const at = (x: number) => `${Math.min(100, (x / scale) * 100)}%`;
-            return (
-              <div className="load-row" key={l.key}>
-                <span className="load-name">{l.label}</span>
-                <span className="mono load-val">{Math.round(l.load)}</span>
-                <span className="load-bar" role="img" aria-label={`${l.label} ${Math.round(l.load)}, Ziel ${l.min} bis ${l.max}`}>
-                  <span className="load-target" style={{ left: at(l.min), width: `calc(${at(l.max)} - ${at(l.min)})` }} />
-                  <span className={`load-fill ${l.status}`} style={{ width: at(l.load) }} />
-                </span>
-                <span className={`mono small load-state ${l.status}`}>{word[l.status]}</span>
-              </div>
-            );
-          })}
+    <section className={`panel garmin-panel ${g.stale || !g.available ? 'stale' : ''} ${open ? 'open' : ''}`}>
+      <button className="panel-row mono" onClick={() => setOpen(!open)} aria-expanded={open}>
+        {g.available ? (
+          <span className="panel-vals">
+            <span><span className="dim">READY</span> {num(g.readiness)}</span>
+            <span><span className="dim">SCHLAF</span> {num(g.sleepScore)}</span>
+            <span><span className="dim">ERH.</span> {num(g.recoveryTimeH, ' H')}</span>
+            {off && <span className={`load-state ${off.status}`}>●</span>}
+          </span>
+        ) : <span className="panel-vals">KEINE GARMIN-DATEN</span>}
+        <span className="panel-toggle">{open ? '−' : '+'}</span>
+      </button>
+      {open && (
+        <div className="panel-more">
+          {(g.available || cachedNote) && (
+            <div className="garmin-head mono small">
+              <span>{g.available ? `${ageText(g.ageH)}${g.stale ? ' · ÄLTER ALS 24 H' : ''}` : ''}</span>
+              {cachedNote && <span className="dim">{cachedNote}</span>}
+            </div>
+          )}
+          <p className="garmin-reason">{s.reason}.</p>
+          {items && (
+            <div className="load-focus">
+              <span className="mono label">BELASTUNGSFOKUS · 4 WOCHEN</span>
+              {items.map((l) => {
+                const scale = Math.max(l.max, l.load) * 1.1 || 1;
+                const at = (x: number) => `${Math.min(100, (x / scale) * 100)}%`;
+                return (
+                  <div className="load-row" key={l.key}>
+                    <span className="load-name">{l.label}</span>
+                    <span className="mono load-val">{Math.round(l.load)}</span>
+                    <span className="load-bar" role="img" aria-label={`${l.label} ${Math.round(l.load)}, Ziel ${l.min} bis ${l.max}`}>
+                      <span className="load-target" style={{ left: at(l.min), width: `calc(${at(l.max)} - ${at(l.min)})` }} />
+                      <span className={`load-fill ${l.status}`} style={{ width: at(l.load) }} />
+                    </span>
+                    <span className={`mono small load-state ${l.status}`}>{word[l.status]}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </section>
   );
 }
 
-/** Wetter-Leiste im Stil der App: Temperatur groß, Tageslicht und ob Draußen passt. */
+/** Wetter kompakt: Symbol, Temperatur, Regen, Draußen-Urteil. Antippen zeigt den Rest des Tages stündlich. */
 function WeatherPanel({ wx }: { wx: WeatherInfo }) {
-  if (!wx.configured || !wx.data) return null;
+  const [open, setOpen] = useState(false);
+  if (!wx.data) return null;
   const d = wx.data;
   const wl = wmoLabel(d.code);
-  const minLeft = Math.max(0, Math.round((d.sunsetMs - Date.now()) / 60_000));
-  const light = minLeft >= 60 ? `NOCH ${Math.floor(minLeft / 60)} H ${minLeft % 60} MIN` : `NOCH ${minLeft} MIN`;
   const clock = (ms: number) => new Date(ms).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' });
+  const hour = (ms: number) => new Intl.DateTimeFormat('de-AT', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Vienna' })
+    .formatToParts(new Date(ms)).find((x) => x.type === 'hour')?.value ?? '';
   const ok = wx.outdoor.ok;
+  const hours = d.hours ?? [];
   return (
-    <section className={`weather-panel ${ok ? 'ok' : ''}`} aria-label="Wetter">
-      <div className="weather-main">
-        <span className="display weather-temp">{Math.round(d.tempC)}°</span>
-        <span className="mono weather-desc">{wl.label}<br />WIND {Math.round(d.windKmh)} KM/H · REGEN {d.precipProbPct} %</span>
-      </div>
-      <div className="weather-light mono">{wx.place.name.toUpperCase()} · SONNENUNTERGANG {clock(d.sunsetMs)} · {light}</div>
-      <div className="weather-verdict mono">{ok ? 'DRAUSSEN OK' : `DRAUSSEN NEIN · ${wx.outdoor.reasons.join(' · ').toUpperCase()}`}</div>
+    <section className={`panel weather-panel ${ok ? 'ok' : ''} ${open ? 'open' : ''}`}>
+      <button className="panel-row mono" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="panel-vals">
+          <span className="wx-chip"><WxIcon kind={wl.icon} /> {Math.round(d.tempC)}°</span>
+          <span><span className="dim-on">REGEN</span> {d.precipProbPct} %</span>
+          <span className="weather-verdict">{ok ? 'DRAUSSEN OK' : 'DRAUSSEN NEIN'}</span>
+        </span>
+        <span className="panel-toggle">{open ? '−' : '+'}</span>
+      </button>
+      {open && (
+        <div className="panel-more">
+          <div className="mono small">{wl.label} · WIND {Math.round(d.windKmh)} KM/H{!ok ? ` · ${wx.outdoor.reasons.join(' · ').toUpperCase()}` : ''}</div>
+          <div className="mono small">{wx.place.name.toUpperCase()} · SONNE {clock(d.sunriseMs)}–{clock(d.sunsetMs)}</div>
+          {hours.length > 0 && (
+            <div className="wx-hours" role="table" aria-label="Wetter heute stündlich">
+              {hours.map((h) => (
+                <div className="wx-hour mono" role="row" key={h.t}>
+                  <span className="wx-h">{hour(h.t)}</span>
+                  <WxIcon kind={wmoLabel(h.code).icon} size={16} />
+                  <span className="wx-t">{Math.round(h.tempC)}°</span>
+                  <span className="wx-rain" aria-label={`Regen ${h.precipProbPct} Prozent`}>
+                    <span className="wx-rain-bar" style={{ height: `${Math.max(2, h.precipProbPct * 0.28)}px` }} />
+                  </span>
+                  <span className="wx-p">{h.precipProbPct}%</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

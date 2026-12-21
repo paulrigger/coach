@@ -10,6 +10,16 @@ export interface WeatherNow {
   /** Unix-Zeit in ms. */
   sunriseMs: number;
   sunsetMs: number;
+  /** Restliche Stunden des Tages (ab der laufenden Stunde), für den aufgeklappten Wetterbericht. */
+  hours?: WeatherHour[];
+}
+
+export interface WeatherHour {
+  /** Beginn der Stunde, Unix-Zeit in ms. */
+  t: number;
+  tempC: number;
+  precipProbPct: number;
+  code: number;
 }
 
 /** Schwellen für Draußen. Startwerte zum Nachjustieren. */

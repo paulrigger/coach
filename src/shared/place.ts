@@ -5,8 +5,13 @@ import type { DayLocation, Equipment, Workout } from './types.ts';
 /** Kategorien, die man mitnehmen kann, auch wenn das Gerät zuhause steht. */
 const PORTABLE_CATEGORIES = new Set(['kettlebell', 'bands', 'rings', 'shoes', 'gravel', 'mtb']);
 
-export const isPortable = (e: Pick<Equipment, 'category' | 'location'>) =>
+/** Automatische Einschätzung: unterwegs-Geräte und typische Mitnehm-Kategorien. */
+export const autoPortable = (e: Pick<Equipment, 'category' | 'location'>) =>
   e.location !== 'gym' && (e.location === 'away' || PORTABLE_CATEGORIES.has(e.category));
+
+/** Mitnehmbar: eigene Einstellung, sonst automatisch. Studio-Geräte nie. */
+export const isPortable = (e: Pick<Equipment, 'category' | 'location'> & { portable?: boolean | null }) =>
+  e.location !== 'gym' && (e.portable ?? autoPortable(e));
 
 /** Aktive Geräte, die am Ort verfügbar sind. `carry` = was ich dabei habe (nur unterwegs/Studio relevant). */
 export function usableEquipment(eq: Equipment[], location: DayLocation, carry: number[]): Set<number> {

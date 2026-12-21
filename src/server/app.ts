@@ -22,7 +22,7 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
 
   app.get('/api/bootstrap', async () => loadBootstrap(db));
 
-  app.put<{ Params: { id: string }; Body: Partial<{ name: string; active: boolean; location: string; weights_kg: number[] }> }>(
+  app.put<{ Params: { id: string }; Body: Partial<{ name: string; active: boolean; location: string; weights_kg: number[]; portable: boolean | null }> }>(
     '/api/equipment/:id',
     async (req, reply) => {
       const id = Number(req.params.id);
@@ -32,9 +32,13 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
       if (b.weights_kg !== undefined && (!Array.isArray(b.weights_kg) || b.weights_kg.some((n) => typeof n !== 'number' || n <= 0))) {
         return reply.code(400).send({ error: 'weights_kg must be positive numbers' });
       }
-      db.prepare('UPDATE equipment SET name = ?, active = ?, location = ?, weights_kg = ? WHERE id = ?').run(
+      if (b.location !== undefined && !['gym', 'home', 'away'].includes(b.location)) return reply.code(400).send({ error: 'bad location' });
+      if (b.name !== undefined && (typeof b.name !== 'string' || !b.name.trim())) return reply.code(400).send({ error: 'name required' });
+      if (b.portable !== undefined && b.portable !== null && typeof b.portable !== 'boolean') return reply.code(400).send({ error: 'bad portable' });
+      const portable = b.portable === undefined ? cur.portable : b.portable === null ? null : b.portable ? 1 : 0;
+      db.prepare('UPDATE equipment SET name = ?, active = ?, location = ?, weights_kg = ?, portable = ? WHERE id = ?').run(
         (b.name ?? cur.name).trim(), b.active === undefined ? cur.active : b.active ? 1 : 0,
-        b.location ?? cur.location, JSON.stringify(b.weights_kg ?? JSON.parse(cur.weights_kg)), id,
+        b.location ?? cur.location, JSON.stringify(b.weights_kg ?? JSON.parse(cur.weights_kg)), portable, id,
       );
       return { ok: true };
     },

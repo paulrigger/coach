@@ -18,6 +18,8 @@ export interface Equipment {
   location: EquipmentLocation;
   weights_kg: number[];
   active: boolean;
+  /** Kann ich es mitnehmen (Dabei-Auswahl unterwegs)? null = automatisch nach Ort und Art. */
+  portable: boolean | null;
 }
 
 export interface Exercise {
