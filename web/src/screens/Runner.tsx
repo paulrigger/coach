@@ -261,7 +261,7 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
       if (restS) r.progress.setRestEndMs = t + restS * 1000;
     }),
     setKb: (wgt: number) => commit((r) => { r.progress.kbWeight = wgt; }),
-    finish: async (fin: { rpe: number | null; rating: 'up' | 'down' | null; note: string | null }) => {
+    finish: async (fin: { rpe: number | null; rating: 'up' | 'down' | null; stars: number | null; note: string | null }) => {
       const cur = recRef.current;
       if (!cur) return;
       await finishRec(cur, fin);

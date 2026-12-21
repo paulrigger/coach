@@ -11,7 +11,7 @@ Code: `src/server/mcp.ts`, Tests: `src/server/mcp.test.ts`. Format der Pakete: `
 | `get_workout` | lesen | ein Workout mit allen Schritten (`name`) |
 | `get_exercises` | lesen | Übungen mit Ort, Geräten, Stichworten |
 | `get_equipment` | lesen | Geräte mit Art, Standort, aktiv, mitnehmbar, Gewichten |
-| `get_sessions` | lesen | Verlauf der letzten `days` Tage (Standard 30): Workout, Dauer, RPE, Bewertung, Notiz |
+| `get_sessions` | lesen | Verlauf der letzten `days` Tage (Standard 30): Workout, Dauer, RPE, Sterne (1–5), Daumen, Notiz |
 | `get_progress` | lesen | Fortschritt je Übung: Sätze, beste und Gesamtwiederholungen, Gewicht, Zeit je Trainingstag; erste und letzte Sitzung (`days`, `exercise`) |
 | `get_plans` | lesen | Pläne mit Zeitraum, Status, Workouts |
 | `check_import` | lesen | Paket prüfen, ohne zu speichern |

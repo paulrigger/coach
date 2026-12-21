@@ -108,6 +108,8 @@ export interface SessionPayload {
   finished_at: string | null;
   rpe: number | null;
   rating: 'up' | 'down' | null;
+  /** Wie gut hat es sich angefühlt: 1–5 Sterne. */
+  stars: number | null;
   note: string | null;
   entries: SessionEntry[];
 }

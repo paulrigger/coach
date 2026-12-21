@@ -100,7 +100,7 @@ export function mcpTools(db: Db): Tool[] {
     },
     {
       name: 'get_sessions',
-      description: 'Trainingsverlauf der letzten Tage: Workout, Beginn, Dauer, RPE (1–10), Bewertung (1 = Daumen hoch, -1 = runter), Notiz. '
+      description: 'Trainingsverlauf der letzten Tage: Workout, Beginn, Dauer, RPE (1–10), Sterne (1–5, wie gut es sich angefühlt hat; null = nicht bewertet), Daumen (up/down), Notiz. '
         + `Als hart gilt RPE ≥ ${RULES.hardRpe} oder Ø-Puls ≥ ${RULES.hardHrAvg ?? '–'}.`,
       inputSchema: obj({ days: { type: 'integer', minimum: 1, maximum: 365, default: 30 } }),
       annotations: READ,
@@ -112,7 +112,7 @@ export function mcpTools(db: Db): Tool[] {
           .map((s: any) => ({
             workout: s.workout_snapshot?.name ?? null, started_at: s.started_at,
             minutes: s.finished_at ? Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000) : null,
-            finished: !!s.finished_at, rpe: s.rpe, rating: s.rating, note: s.note,
+            finished: !!s.finished_at, rpe: s.rpe, rating: s.rating, stars: s.stars ?? null, note: s.note,
           }));
       },
     },

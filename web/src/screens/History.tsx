@@ -8,7 +8,7 @@ import { activityCategory, viennaDay } from '../../../src/shared/activity.ts';
 import { MonthCalendar } from './MonthCalendar.tsx';
 
 interface Row {
-  uuid: string; name: string; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null; synced: boolean; entries: number;
+  uuid: string; name: string; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null; stars?: number | null; synced: boolean; entries: number;
   avgHr?: number | null;
   /** Kategorie für Farbe im Kalender. */
   cat: string;
@@ -26,14 +26,14 @@ export function History({ refreshKey }: { refreshKey: number }) {
     (async () => {
       const local = (await store.all()).map((r: SessionRecord) => ({
         uuid: r.uuid, name: r.workout_snapshot.name, started_at: r.started_at, finished_at: r.finished_at,
-        rpe: r.rpe, rating: r.rating, synced: r.synced, entries: r.entries.length, cat: r.workout_snapshot.category,
+        rpe: r.rpe, rating: r.rating, stars: r.stars, synced: r.synced, entries: r.entries.length, cat: r.workout_snapshot.category,
       }));
       const byId = new Map<string, Row>(local.map((r) => [r.uuid, r]));
       try {
         for (const s of await api.listServerSessions()) {
           const known = byId.get(s.uuid);
           if (!known) {
-            byId.set(s.uuid, { uuid: s.uuid, name: s.workout_snapshot.name, started_at: s.started_at, finished_at: s.finished_at, rpe: s.rpe, rating: s.rating, synced: true, entries: 0, avgHr: s.avg_hr ?? null, cat: s.workout_snapshot.category ?? 'cardio' });
+            byId.set(s.uuid, { uuid: s.uuid, name: s.workout_snapshot.name, started_at: s.started_at, finished_at: s.finished_at, rpe: s.rpe, rating: s.rating, stars: s.stars, synced: true, entries: 0, avgHr: s.avg_hr ?? null, cat: s.workout_snapshot.category ?? 'cardio' });
           } else known.avgHr = s.avg_hr ?? null;
         }
         for (const a of await api.activities(365)) {
@@ -85,7 +85,7 @@ export function History({ refreshKey }: { refreshKey: number }) {
             {r.garmin?.name && r.garmin.name !== r.name && <span className="mono small dim">{r.garmin.name}</span>}
             <span className="mono small dim">
               {dur !== null ? clock(dur) : r.garmin ? '' : 'LÄUFT'}{r.avgHr ? ` · Ø ${Math.round(r.avgHr)} BPM` : ''}
-              {r.rpe ? ` · RPE ${r.rpe}` : ''}{r.rating === 'up' ? ' · ▲' : r.rating === 'down' ? ' · ▼' : ''}
+              {r.rpe ? ` · RPE ${r.rpe}` : ''}{r.rating === 'up' ? ' · ▲' : r.rating === 'down' ? ' · ▼' : ''}{r.stars ? ` · ${'★'.repeat(r.stars)}` : ''}
               {r.finished_at && !r.synced ? ' · NICHT SYNCHRON' : ''}
             </span>
             {!r.garmin && <button className="link mono small danger-link" onClick={() => remove(r)}>LÖSCHEN</button>}

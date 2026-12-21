@@ -163,6 +163,7 @@ function migrateColumns(db: Db) {
     const upd = db.prepare('UPDATE workouts SET hint = ? WHERE name = ? AND hint IS NULL');
     for (const w of SEED_ROWING) if (w.hint) upd.run(w.hint, w.name);
   }
+  if (!cols('sessions').includes('stars')) db.exec('ALTER TABLE sessions ADD COLUMN stars INTEGER');
   if (!cols('equipment').includes('portable')) db.exec('ALTER TABLE equipment ADD COLUMN portable INTEGER');
   // Gelöschte Workouts: ausgeblendet, Zeile bleibt (Verlauf und spätere Syncs verweisen darauf).
   if (!cols('workouts').includes('deleted_at')) db.exec('ALTER TABLE workouts ADD COLUMN deleted_at TEXT');

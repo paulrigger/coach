@@ -105,7 +105,7 @@ export const api = {
   setPlanStatus: (id: number, status: 'active' | 'paused') => call<{ ok: true }>('PUT', `/api/plans/${id}`, { status }),
 
   syncSessions: (sessions: SessionPayload[]) => call<{ sessions: number; entries: number }>('POST', '/api/sessions/sync', { sessions }),
-  listServerSessions: () => call<{ uuid: string; workout_snapshot: Workout; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null; avg_hr?: number | null }[]>('GET', '/api/sessions'),
+  listServerSessions: () => call<{ uuid: string; workout_snapshot: Workout; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null; stars: number | null; avg_hr?: number | null }[]>('GET', '/api/sessions'),
   activities: (days = 60) => call<GarminActivity[]>('GET', `/api/activities?days=${days}`),
 
   saveEquipment: (id: number, body: Record<string, unknown>) => call<{ ok: true }>('PUT', `/api/equipment/${id}`, body),

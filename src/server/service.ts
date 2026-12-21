@@ -209,14 +209,14 @@ export function syncSessions(db: Db, sessions: SessionPayload[]): { sessions: nu
   let entries = 0;
   db.exec('BEGIN');
   try {
-    const upsert = db.prepare(`INSERT INTO sessions (uuid, workout_id, workout_snapshot, started_at, finished_at, rpe, rating, note)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(uuid) DO UPDATE SET finished_at = excluded.finished_at, rpe = excluded.rpe, rating = excluded.rating, note = excluded.note`);
+    const upsert = db.prepare(`INSERT INTO sessions (uuid, workout_id, workout_snapshot, started_at, finished_at, rpe, rating, stars, note)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(uuid) DO UPDATE SET finished_at = excluded.finished_at, rpe = excluded.rpe, rating = excluded.rating, stars = excluded.stars, note = excluded.note`);
     const sid = db.prepare('SELECT id FROM sessions WHERE uuid = ?');
     const insE = db.prepare(`INSERT OR IGNORE INTO session_entries (uuid, session_id, item_position, round_or_set, kind, reps, weight_kg, duration_s, completed_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const s of sessions) {
-      upsert.run(s.uuid, s.workout_id, JSON.stringify(s.workout_snapshot), s.started_at, s.finished_at, s.rpe, s.rating, s.note);
+      upsert.run(s.uuid, s.workout_id, JSON.stringify(s.workout_snapshot), s.started_at, s.finished_at, s.rpe, s.rating, s.stars ?? null, s.note);
       const id = (sid.get(s.uuid) as any).id as number;
       for (const e of s.entries) {
         const r = insE.run(e.uuid, id, e.item_position, e.round_or_set, e.kind, e.reps, e.weight_kg, e.duration_s, e.completed_at);
@@ -234,7 +234,7 @@ export function deleteSession(db: Db, uuid: string): boolean {
 }
 
 export function listSessions(db: Db, limit = 100) {
-  return db.prepare(`SELECT s.uuid, s.workout_id, s.workout_snapshot, s.started_at, s.finished_at, s.rpe, s.rating, s.note,
+  return db.prepare(`SELECT s.uuid, s.workout_id, s.workout_snapshot, s.started_at, s.finished_at, s.rpe, s.rating, s.stars, s.note,
       (SELECT COUNT(*) FROM session_entries e WHERE e.session_id = s.id) AS entry_count,
       (SELECT avg_hr FROM garmin_activities g WHERE g.id = s.garmin_activity_id) AS avg_hr
     FROM sessions s ORDER BY s.started_at DESC LIMIT ?`).all(limit).map((r: any) => ({ ...r, workout_snapshot: parseJson(r.workout_snapshot, null) }));

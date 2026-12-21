@@ -37,6 +37,7 @@ export function newSession(w: Workout, kbWeight: number | null, now = Date.now()
     finished_at: null,
     rpe: null,
     rating: null,
+    stars: null,
     note: null,
     entries: [],
     synced: false,
@@ -68,10 +69,11 @@ export async function activeSessions(): Promise<SessionRecord[]> {
   return (await store.all()).filter((s) => s.finished_at === null);
 }
 
-export async function finishRec(rec: SessionRecord, fin: { rpe: number | null; rating: 'up' | 'down' | null; note: string | null }) {
+export async function finishRec(rec: SessionRecord, fin: { rpe: number | null; rating: 'up' | 'down' | null; stars: number | null; note: string | null }) {
   rec.finished_at = new Date().toISOString();
   rec.rpe = fin.rpe;
   rec.rating = fin.rating;
+  rec.stars = fin.stars;
   rec.note = fin.note?.trim() ? fin.note.trim() : null;
   rec.synced = false;
   await store.put(rec);

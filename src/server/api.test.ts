@@ -74,7 +74,7 @@ test('sync is idempotent: sending the same session twice creates it and its entr
   const iso = (t: number) => new Date(t).toISOString();
   const payload: SessionPayload = {
     uuid: 'sess-1', workout_id: kl.id, workout_snapshot: kl, started_at: iso(end - 35 * 60_000),
-    finished_at: iso(end), rpe: 8, rating: 'up', note: null,
+    finished_at: iso(end), rpe: 8, rating: 'up', stars: 4, note: null,
     entries: [1, 2, 3].map((n) => ({ uuid: `e-${n}`, item_position: 1, round_or_set: n, kind: 'round' as const, reps: 5, weight_kg: 16, duration_s: 60, completed_at: iso(end - 1000) })),
   };
   const hdr = { cookie: cookie(), 'x-forwarded-for': '1.2.3.4', 'content-type': 'application/json' };
