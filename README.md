@@ -89,6 +89,18 @@ Täglich per Cron, z. B. um 03:20:
   `WEATHER=0` schaltet den Abruf ab (Tests).
 - Seed `running-v1`: Gerät „Laufschuhe“, „Lauf locker 30 min“, „Lauf Fahrtspiel 6 × 1 min“ (aktiv).
 
+### Screenshots
+
+iPhone-Größe (390 × 844), lokaler Testserver mit simuliertem Wetter (7 °C, Sonnenuntergang in 2,4 h; die Uhrzeit ist nicht echt).
+
+| Zuhause | Unterwegs: Was hast du dabei? | Unterwegs: Vorschläge |
+|---|---|---|
+| ![Heute zuhause](docs/screenshots/heute-zuhause.png) | ![Dabei-Auswahl](docs/screenshots/heute-unterwegs-dabei.png) | ![Vorschläge unterwegs](docs/screenshots/heute-unterwegs-vorschlaege.png) |
+
+| Einstellungen: Ortssuche | Einstellungen: Standort gewählt |
+|---|---|
+| ![Ortssuche](docs/screenshots/einstellungen-ortssuche.png) | ![Standort gewählt](docs/screenshots/einstellungen-standort-gewaehlt.png) |
+
 ## Datenmodell
 
 Tabellen nach Auftrag: `equipment`, `exercises`, `exercise_equipment`, `workouts`, `workout_items`, `daily_suggestions`,
