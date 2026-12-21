@@ -17,6 +17,39 @@ Design: `DESIGN.md` (Swiss Print). Auftrag und Phasen: siehe Projektnotizen.
 4. **Nichts von Hand anlegen.** Keine Intervalle in Garmin oder im SmartRow-Builder bauen müssen. Was nicht direkt verfügbar ist,
    kommt automatisch aufs Gerät oder gehört nicht in die Vorschläge.
 
+## Screenshots
+
+iPhone 390 × 844. Erzeugt mit `scripts/screenshots.mjs`: eigener Testserver mit Beispieldaten (Garmin-Werte, Uhr-Aktivitäten, einige Trainings)
+und simuliertem Wetter (7 °C, Sonnenuntergang in 2,4 h). Zahlen und Uhrzeiten sind deshalb Beispiele.
+
+| Heute zuhause | Garmin und Wetter aufgeklappt | Offline |
+|---|---|---|
+| ![Heute zuhause](docs/screenshots/heute-zuhause.png) | ![Aufgeklappt](docs/screenshots/heute-garmin-wetter-offen.png) | ![Offline](docs/screenshots/heute-offline.png) |
+
+| Unterwegs: Was hast du dabei? | Unterwegs: Vorschläge | Verlauf mit Monatskalender |
+|---|---|---|
+| ![Dabei-Auswahl](docs/screenshots/heute-unterwegs-dabei.png) | ![Vorschläge unterwegs](docs/screenshots/heute-unterwegs-vorschlaege.png) | ![Verlauf](docs/screenshots/verlauf-kalender.png) |
+
+| Workout: Runden (Flow) | Workout: Sätze (Intervalle) | Training mit Satzzähler und Stumm-Knopf |
+|---|---|---|
+| ![Flow](docs/screenshots/workout-detail-flow.png) | ![Intervall](docs/screenshots/workout-detail-intervall.png) | ![Training](docs/screenshots/training-intervall.png) |
+
+| Import mit Prüfung | Pläne | Gerät bearbeiten |
+|---|---|---|
+| ![Import](docs/screenshots/workouts-import.png) | ![Pläne](docs/screenshots/workouts-plaene.png) | ![Gerät bearbeiten](docs/screenshots/einstellungen-geraet-bearbeiten.png) |
+
+| Einstellungen: Wetter-Standort und Ton | Probe Spracheingabe |
+|---|---|
+| ![Wetter und Ton](docs/screenshots/einstellungen-wetter-ton.png) | ![Spracheingabe](docs/screenshots/einstellungen-spracheingabe.png) |
+
+**Neu erzeugen** (nach jeder sichtbaren Änderung an der Oberfläche, Bilder mit committen):
+
+```bash
+npm run build
+npm i --no-save playwright-core          # einmalig, ohne Browser-Download
+CHROMIUM=/usr/bin/chromium node scripts/screenshots.mjs
+```
+
 ## Stack
 
 - Server: Fastify + TypeScript, SQLite über `node:sqlite` (Node 22.16+), Login per Cookie wie bei Smarthome.
@@ -116,21 +149,12 @@ Täglich per Cron, z. B. um 03:20:
   `rowing-v2` ersetzt „Schwelle 4 × 4 min“ durch „5 × 2:00“ (Intermediate › 04) und „4 × 500 m“ durch „6 × 500 m“ (SR Favorites › 05).
   Die Pyramide ist pausiert, bis ein passendes Preset feststeht. Alte Einheiten mit Verlauf bleiben pausiert erhalten.
 
-### Screenshots
+## Arbeitsregeln für Änderungen
 
-iPhone-Größe (390 × 844), lokaler Testserver mit simuliertem Wetter (7 °C, Sonnenuntergang in 2,4 h; die Uhrzeit ist nicht echt).
-
-| Zuhause (Garmin und Wetter kompakt) | Garmin und Wetter aufgeklappt | Gerät bearbeiten |
-|---|---|---|
-| ![Heute zuhause](docs/screenshots/heute-zuhause.png) | ![Aufgeklappt](docs/screenshots/heute-garmin-wetter-offen.png) | ![Gerät bearbeiten](docs/screenshots/einstellungen-geraet-bearbeiten.png) |
-
-| Unterwegs: Was hast du dabei? | Unterwegs: Vorschläge | Offline (Kopfzeile nur dann) |
-|---|---|---|
-| ![Dabei-Auswahl](docs/screenshots/heute-unterwegs-dabei.png) | ![Vorschläge unterwegs](docs/screenshots/heute-unterwegs-vorschlaege.png) | ![Offline](docs/screenshots/heute-offline.png) |
-
-| Laufen: Garmin-Tagesvorschlag | Laufen: Detail | Einstellungen: Ortssuche | Einstellungen: Standort gewählt |
-|---|---|---|---|
-| ![Laufen-Kachel](docs/screenshots/heute-laufen-garmin.png) | ![Laufen-Detail](docs/screenshots/laufen-detail.png) | ![Ortssuche](docs/screenshots/einstellungen-ortssuche.png) | ![Standort gewählt](docs/screenshots/einstellungen-standort-gewaehlt.png) |
+- Die **Grundidee** (oben) gilt für jedes neue Feature und jedes neue Workout.
+- **Tests** für jede Regel und jede Migration; `npm test` und `npm run typecheck` grün vor jedem Push.
+- **README** mit jeder Änderung nachziehen; bei sichtbaren Änderungen **Screenshots** mit `scripts/screenshots.mjs` neu erzeugen und committen.
+- **Daten auf dem Pi** nur über Migrationen mit Marke (`seed_marks`) ändern; Verlauf nie anfassen, gelöschte/pausierte Workouts bleiben erhalten.
 
 ## Datenmodell
 
