@@ -162,8 +162,26 @@ function importOrThrow(db: Db, payload: unknown) {
   return { saved_as: 'draft', created: r.created, summary: r.summary, warnings: r.warnings, next: 'Paul übernimmt die Entwürfe in der App unter Workouts.' };
 }
 
-/** Zugang prüfen: intern ohne Token, über den Proxy nur mit Bearer-Token. */
-export function mcpAccess(req: FastifyRequest, token = process.env.COACH_MCP_TOKEN): 'ok' | 'unauthorized' | 'closed' {
+/**
+ * Geheimer Pfad wie beim Garmin-MCP (COACH_MCP_PFAD): /<pfad>/mcp ist der Zugang für Claude über Caddy.
+ * Ungültige Werte (zu kurz, Sonderzeichen) schalten den Pfad ab, statt ihn schwach zu öffnen.
+ */
+export function mcpSecretPath(value = process.env.COACH_MCP_PFAD): string | null {
+  const p = (value ?? '').trim();
+  if (!p) return null;
+  if (p.length < 32 || !/^[A-Za-z0-9_-]+$/.test(p)) {
+    console.warn('COACH_MCP_PFAD ignoriert: mindestens 32 Zeichen, nur A–Z, a–z, 0–9, - und _');
+    return null;
+  }
+  return p;
+}
+
+/**
+ * Zugang prüfen. Intern (ohne Proxy) ohne Token. Über den geheimen Pfad: freigeschaltet.
+ * Über den Proxy auf /mcp: nur mit Bearer-Token.
+ */
+export function mcpAccess(req: FastifyRequest, token = process.env.COACH_MCP_TOKEN, viaSecretPath = false): 'ok' | 'unauthorized' | 'closed' {
+  if (viaSecretPath) return 'ok';
   const viaProxy = req.headers['x-forwarded-for'] !== undefined;
   if (!viaProxy && isPrivateIp(req.ip)) return 'ok';
   if (!token) return 'closed';
@@ -211,26 +229,32 @@ export function handleRpc(tools: Tool[], msg: any): Json | null {
 
 export function registerMcp(app: FastifyInstance, db: Db) {
   const tools = mcpTools(db);
-  const guard = (req: FastifyRequest, reply: FastifyReply) => {
-    const a = mcpAccess(req);
-    if (a === 'ok') return true;
-    reply.code(a === 'closed' ? 403 : 401).header('Cache-Control', 'no-store')
-      .header('WWW-Authenticate', 'Bearer realm="coach-mcp"')
-      .send({ error: a === 'closed' ? 'MCP von außen nicht freigeschaltet (COACH_MCP_TOKEN fehlt)' : 'unauthorized' });
-    return false;
-  };
-  app.post('/mcp', async (req, reply) => {
-    if (!guard(req, reply)) return reply;
-    reply.header('Cache-Control', 'no-store');
-    const body = req.body as unknown;
-    if (Array.isArray(body)) {
-      const out = body.map((m) => handleRpc(tools, m)).filter(Boolean);
-      return out.length ? out : reply.code(202).send();
-    }
-    const res = handleRpc(tools, body);
-    return res ?? reply.code(202).send();
-  });
-  // Kein SSE-Stream und keine Sitzungen: GET/DELETE nicht unterstützt (laut Spezifikation 405).
-  app.get('/mcp', async (req, reply) => (guard(req, reply) ? reply.code(405).header('Allow', 'POST').send() : reply));
-  app.delete('/mcp', async (req, reply) => (guard(req, reply) ? reply.code(405).header('Allow', 'POST').send() : reply));
+  const secret = mcpSecretPath();
+  // Routen: /mcp (intern, oder über Caddy mit Bearer) und, falls gesetzt, /<geheimer Pfad>/mcp (über Caddy).
+  const routes: { path: string; viaSecret: boolean }[] = [{ path: '/mcp', viaSecret: false }];
+  if (secret) routes.push({ path: `/${secret}/mcp`, viaSecret: true });
+  for (const { path, viaSecret } of routes) {
+    const guard = (req: FastifyRequest, reply: FastifyReply) => {
+      const a = mcpAccess(req, undefined, viaSecret);
+      if (a === 'ok') return true;
+      reply.code(a === 'closed' ? 403 : 401).header('Cache-Control', 'no-store')
+        .header('WWW-Authenticate', 'Bearer realm="coach-mcp"')
+        .send({ error: a === 'closed' ? 'MCP von außen nicht freigeschaltet (COACH_MCP_TOKEN fehlt)' : 'unauthorized' });
+      return false;
+    };
+    app.post(path, async (req, reply) => {
+      if (!guard(req, reply)) return reply;
+      reply.header('Cache-Control', 'no-store');
+      const body = req.body as unknown;
+      if (Array.isArray(body)) {
+        const out = body.map((m) => handleRpc(tools, m)).filter(Boolean);
+        return out.length ? out : reply.code(202).send();
+      }
+      const res = handleRpc(tools, body);
+      return res ?? reply.code(202).send();
+    });
+    // Kein SSE-Stream und keine Sitzungen: GET/DELETE nicht unterstützt (laut Spezifikation 405).
+    app.get(path, async (req, reply) => (guard(req, reply) ? reply.code(405).header('Allow', 'POST').send() : reply));
+    app.delete(path, async (req, reply) => (guard(req, reply) ? reply.code(405).header('Allow', 'POST').send() : reply));
+  }
 }

@@ -45,16 +45,21 @@ Verlauf: `{ "name": "get_sessions", "arguments": { "days": 60 } }`
 
 - **Intern** (am Pi bzw. im Docker-Netz, ohne `X-Forwarded-For`): ohne Token. Test:
   `curl -s -X POST http://127.0.0.1:8094/mcp -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
-- **Über Caddy** (`https://coach.paulrigger.ddnsfree.com/mcp`): nur mit `Authorization: Bearer $COACH_MCP_TOKEN`.
+- **Über Caddy, geheimer Pfad** (wie beim Garmin-MCP, der Hauptweg für Claude): `https://coach.paulrigger.ddnsfree.com/<COACH_MCP_PFAD>/mcp`.
+  Der Pfad steht in der Coach-`.env` und in der Connector-URL. Wie ein Passwort behandeln. Ohne Token nötig.
+  Caddy leitet alle Pfade des Coach-Blocks an `127.0.0.1:8094` weiter, daran ändert sich nichts.
+  Pfade mit weniger als 32 Zeichen oder anderen Zeichen als A–Z, a–z, 0–9, `-` und `_` werden abgelehnt.
+- **Über Caddy, Bearer-Token** (`https://coach.paulrigger.ddnsfree.com/mcp`): nur mit `Authorization: Bearer $COACH_MCP_TOKEN`.
   Ohne gesetzten Token antwortet `/mcp` von außen mit 403. Das App-Login (Cookie) gilt für `/mcp` nicht.
 
 ## Freischalten am Pi (nach Pauls Freigabe, Arbeitsregeln beachten)
 
-1. Token erzeugen und in die Coach-`.env`: `COACH_MCP_TOKEN=$(openssl rand -hex 32)`, Container neu starten.
-2. Nachsehen, wie der Garmin-MCP für Claude erreichbar ist (OAuth-Vorstufe, Proxy, Subdomain). Für coach-mcp **dasselbe Muster** nutzen:
-   die OAuth-Vorstufe leitet an `http://127.0.0.1:8094/mcp` (intern, ohne Token) oder an `https://coach…/mcp` mit dem Bearer-Token weiter.
-   Proxy-/Caddy-Änderungen nur nach Rückfrage und mit Backup.
-3. In Claude als Connector hinzufügen und mit `tools/list` und `get_equipment` prüfen.
+1. Pfad erzeugen und in die Coach-`.env` eintragen: `COACH_MCP_PFAD=$(openssl rand -hex 24)`.
+   Danach den Container neu erstellen (Paul, nicht über den Sync, weil nur die `.env` sich ändert).
+2. Test von außen: `curl -s -X POST https://coach.paulrigger.ddnsfree.com/<COACH_MCP_PFAD>/mcp -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
+   Ohne Token muss eine Werkzeugliste kommen. Ein falscher Pfad gibt 404.
+3. In Claude als Connector mit der URL aus Punkt 2 (ohne `tools/list`) hinzufügen und `get_equipment` prüfen.
+   Caddy wird dafür nicht geändert.
 
 ## Prompt für den Monatsjob (geplanter Task in Claude, erst wenn der Connector läuft)
 
