@@ -49,7 +49,7 @@ test('initialize, notifications and tools/list follow the MCP shape; no delete t
   const note = await app.inject({ method: 'POST', url: '/mcp', payload: { jsonrpc: '2.0', method: 'notifications/initialized' } });
   assert.equal(note.statusCode, 202);
   const names = (await rpc('tools/list')).json().result.tools.map((t: any) => t.name).sort();
-  assert.deepEqual(names, ['check_import', 'create_exercise', 'create_plan', 'create_workout', 'get_equipment', 'get_exercises', 'get_plans', 'get_sessions', 'get_workout', 'list_workouts']);
+  assert.deepEqual(names, ['check_import', 'create_exercise', 'create_plan', 'create_workout', 'get_equipment', 'get_exercises', 'get_plans', 'get_progress', 'get_sessions', 'get_workout', 'list_workouts']);
   assert.ok(!names.some((n: string) => /delete|remove|activate/.test(n)));
   assert.equal((await rpc('nope/method')).json().error.code, -32601);
 });

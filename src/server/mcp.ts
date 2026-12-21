@@ -11,6 +11,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db.ts';
 import { listSessions, loadBootstrap } from './service.ts';
 import { checkTransfer, importTransfer, listPlans } from './transfer.ts';
+import { progressRows, summarizeProgress } from './progress.ts';
 import { isPrivateIp } from '../shared/where.ts';
 import { RULES } from '../shared/rules.ts';
 
@@ -113,6 +114,24 @@ export function mcpTools(db: Db): Tool[] {
             minutes: s.finished_at ? Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000) : null,
             finished: !!s.finished_at, rpe: s.rpe, rating: s.rating, note: s.note,
           }));
+      },
+    },
+    {
+      name: 'get_progress',
+      description: 'Fortschritt je Übung aus dem Verlauf: pro Trainingstag Sätze, beste und Gesamtwiederholungen, höchstes Gewicht und Zeit, '
+        + 'dazu die erste und letzte Sitzung zum Vergleich. Für Monatspläne: Steigerung planen, Ausgangswerte aus den letzten Wochen nehmen. '
+        + 'Optional nur eine Übung (exercise, Name wie in get_exercises).',
+      inputSchema: obj({
+        days: { type: 'integer', minimum: 1, maximum: 365, default: 90 },
+        exercise: { type: 'string' },
+      }),
+      annotations: READ,
+      run: (a) => {
+        const days = Number.isInteger(a.days) ? Number(a.days) : 90;
+        const since = new Date(Date.now() - days * 86_400_000).toISOString();
+        const all = summarizeProgress(progressRows(db, since));
+        const want = typeof a.exercise === 'string' ? a.exercise.trim().toLowerCase() : null;
+        return want ? all.filter((e) => e.exercise.toLowerCase() === want) : all;
       },
     },
     {
