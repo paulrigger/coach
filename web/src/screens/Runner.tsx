@@ -3,7 +3,8 @@ import type { Bootstrap, Exercise, Workout } from '../../../src/shared/types.ts'
 import { flatSteps, guidedSteps, roundSteps, targetText, type Step } from '../../../src/shared/format.ts';
 import { addEntry, discardRec, finishRec, flushSync, lastEntriesFor, saveRec, type SessionRecord, type Progress } from '../lib/sessions.ts';
 import { sessions as store } from '../lib/idb.ts';
-import { beep, keepAwake } from '../lib/device.ts';
+import { beep, keepAwake, speak, unlockAudio } from '../lib/device.ts';
+import { cuesFor, currentPhase, dueCues } from '../../../src/shared/voice.ts';
 import { clock, CAT_LABEL, FORMAT_LABEL, INTENSITY_LABEL } from '../lib/util.ts';
 import { CueSheet } from './CueSheet.tsx';
 import { FinishPanel } from './FinishPanel.tsx';
@@ -77,6 +78,27 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
   }, [uuid]);
 
   useEffect(() => keepAwake(), []);
+
+  // Nach Neuladen/Fortsetzen ist Audio gesperrt: der erste Tipp im Training entsperrt Ton und Sprache wieder.
+  useEffect(() => {
+    const once = () => unlockAudio();
+    window.addEventListener('pointerdown', once, { once: true });
+    return () => window.removeEventListener('pointerdown', once);
+  }, []);
+
+  // Sprachansagen: laufende Zeitphase bestimmen, fällige Ansagen genau einmal sprechen (src/shared/voice.ts).
+  const fired = useRef(new Set<string>());
+  useEffect(() => {
+    const r = recRef.current;
+    if (!r || r.finished_at !== null) return;
+    const wo = r.workout_snapshot;
+    const ph = currentPhase(wo.format, wo.rounds ?? 1, r.progress, stepsFor(wo, names), r.entries.length);
+    if (!ph) return;
+    for (const c of dueCues(cuesFor(ph), fired.current, now)) {
+      fired.current.add(c.id);
+      speak(c.text, c.kind === 'count');
+    }
+  }, [now, rec, names]);
 
   const commit = (fn: (r: SessionRecord) => void) => {
     const cur = recRef.current;

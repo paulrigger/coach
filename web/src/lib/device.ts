@@ -1,13 +1,54 @@
-// Ton am Pausenende (WebAudio, nach Tipp entsperrt) und Wake Lock während des Trainings.
+// Ton (WebAudio), Sprachansagen (speechSynthesis) und Wake Lock während des Trainings.
+// iOS: beides erst nach einem Tipp entsperrt (unlockAudio beim Start). Nur im Vordergrund mit Display an.
 let ctx: AudioContext | null = null;
 
+/** Schalter in den Einstellungen, im Gerät gespeichert. Standard: beides an. */
+export const audioPrefs = {
+  get sound() { return localStorage.getItem('coach.sound') !== '0'; },
+  get voice() { return localStorage.getItem('coach.voice') !== '0'; },
+  set(key: 'sound' | 'voice', on: boolean) { localStorage.setItem(`coach.${key}`, on ? '1' : '0'); },
+};
+
 export function unlockAudio() {
+  // Kurz dazwischen statt Musik stoppen: Spotify u. a. werden leiser (Safari Audio Session API, sonst ohne Wirkung).
+  const nav = navigator as Navigator & { audioSession?: { type: string } };
+  try { if (nav.audioSession) nav.audioSession.type = 'transient'; } catch { /* nicht unterstützt */ }
   if (!ctx) ctx = new AudioContext();
   if (ctx.state === 'suspended') void ctx.resume();
+  // Sprachausgabe einmal stumm anstoßen, damit spätere Ansagen ohne Tipp gehen (iOS).
+  if ('speechSynthesis' in window && !spokeOnce) {
+    spokeOnce = true;
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+  }
+}
+let spokeOnce = false;
+
+let voiceDe: SpeechSynthesisVoice | null = null;
+function germanVoice(): SpeechSynthesisVoice | null {
+  if (voiceDe) return voiceDe;
+  const list = window.speechSynthesis.getVoices();
+  voiceDe = list.find((v) => v.lang === 'de-AT') ?? list.find((v) => v.lang === 'de-DE' && v.localService)
+    ?? list.find((v) => v.lang.startsWith('de')) ?? null;
+  return voiceDe;
+}
+
+/** Ansage sprechen. Zahlen des Countdowns unterbrechen eine laufende Ansage, damit sie pünktlich kommen. */
+export function speak(text: string, interrupt = false) {
+  if (!audioPrefs.voice || !('speechSynthesis' in window) || !text) return;
+  const synth = window.speechSynthesis;
+  if (interrupt && (synth.speaking || synth.pending)) synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'de-DE';
+  const v = germanVoice();
+  if (v) u.voice = v;
+  u.rate = 1.05;
+  synth.speak(u);
 }
 
 export function beep(times = 1) {
-  if (!ctx) return;
+  if (!ctx || !audioPrefs.sound) return;
   for (let i = 0; i < times; i++) {
     const t = ctx.currentTime + i * 0.3;
     const o = ctx.createOscillator();

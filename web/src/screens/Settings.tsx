@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { EQUIPMENT_CATEGORIES, type Bootstrap, type Equipment, type EquipmentCategory } from '../../../src/shared/types.ts';
 import { api, type GeoResult, type WeatherPlace } from '../lib/api.ts';
 import { autoPortable, isPortable } from '../../../src/shared/place.ts';
+import { audioPrefs, speak, unlockAudio } from '../lib/device.ts';
 
 /** Standort fürs Wetter: Ort suchen (Open-Meteo), antippen, gespeichert. Standard ist Lustenau. */
 function WeatherPlaceSection({ offline, onSaved }: { offline: boolean; onSaved: () => void }) {
@@ -59,6 +60,31 @@ function WeatherPlaceSection({ offline, onSaved }: { offline: boolean; onSaved: 
 }
 
 interface Props { boot: Bootstrap & { cached: boolean }; reload: () => void; onLogout: () => void }
+
+/** Ton und Ansagen im Training, im Gerät gespeichert. „Probe“ spielt eine Ansage ab (entsperrt dabei die Sprache). */
+function AudioSection() {
+  const [sound, setSound] = useState(audioPrefs.sound);
+  const [voice, setVoice] = useState(audioPrefs.voice);
+  const toggle = (k: 'sound' | 'voice', on: boolean) => { audioPrefs.set(k, on); (k === 'sound' ? setSound : setVoice)(on); };
+  const probe = () => { unlockAudio(); speak('Pause, 1 Minute. Danach: Kettlebell Swings, 20 Wiederholungen'); };
+  return (
+    <section className="stack pad settings-block">
+      <div className="mono label">TON IM TRAINING</div>
+      <div className="erow">
+        <span className="erow-name"><span className="display">Ansagen</span>
+          <span className="mono small dim">NÄCHSTE ÜBUNG · HALBZEIT · DREI, ZWEI, EINS</span></span>
+        <button className={`btn btn-small ${voice ? 'btn-paper' : ''}`} aria-pressed={voice} onClick={() => toggle('voice', !voice)}>{voice ? 'AN' : 'AUS'}</button>
+      </div>
+      <div className="erow">
+        <span className="erow-name"><span className="display">Signalton</span>
+          <span className="mono small dim">AM ENDE VON PAUSE UND SCHRITT</span></span>
+        <button className={`btn btn-small ${sound ? 'btn-paper' : ''}`} aria-pressed={sound} onClick={() => toggle('sound', !sound)}>{sound ? 'AN' : 'AUS'}</button>
+      </div>
+      <button className="link mono" onClick={probe} disabled={!voice}>▶ ANSAGE PROBEHÖREN</button>
+      <p className="mono small dim">Nur mit Coach im Vordergrund und Display an. Musik wird während der Ansage leiser, wenn das iPhone das unterstützt.</p>
+    </section>
+  );
+}
 
 const LOC_TEXT = { home: 'ZUHAUSE', gym: 'STUDIO', away: 'UNTERWEGS' } as const;
 
@@ -138,6 +164,7 @@ export function Settings({ boot, reload, onLogout }: Props) {
   return (
     <div className="screen">
       <WeatherPlaceSection offline={offline} onSaved={reload} />
+      <AudioSection />
       <h1 className="display huge pad-x">GERÄTE</h1>
       <p className="mono small dim pad-x">Antippen zum Bearbeiten. AUS blendet Workouts mit dem Gerät aus, gelöscht wird nichts.
         Zuhause ist alles da. Unterwegs fragt Heute, was du dabei hast (Geräte mit MOBIL).</p>

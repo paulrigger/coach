@@ -171,5 +171,14 @@ Morgenjob: nicht nötig, der 30-min-Abruf deckt den Morgen ab.
   `create_workout` und `create_plan` als Entwurf. Kein Lösch- oder Aktivierwerkzeug. Intern ohne Token, über Caddy nur mit `COACH_MCP_TOKEN`.
 - **Harte Einheit:** RPE ≥ 8 oder Ø-Puls ≥ 150 (≈ 89 % der Laktatschwelle 168 bpm), `src/shared/rules.ts`.
 
+## Ton und Ansagen im Training
+
+- Logik rein und getestet in `src/shared/voice.ts`: laufende Zeitphase (Pause, Satzpause, geführter Schritt, Station, Flow-Runde) → geplante Ansagen.
+- **Ansagen** (deutsche iOS-Stimme, `speechSynthesis`): zu Beginn „Pause, 1 Minute 30. Danach: …“ bzw. Übung mit Vorgabe, „Runde 3 von 5“ / „Letzte Runde“;
+  „Halbzeit“ ab 2 min Dauer; „drei, zwei, eins“ vor jedem Ende auf Zeit; bei Stationen auf Zeit „Zeit“. Danach wie bisher der Signalton.
+- Veraltetes wird nach Standby nicht nachgeholt (Zahlen nach 0,9 s, Ansagen nach 4 s verworfen).
+- Einstellungen → TON IM TRAINING: Ansagen und Signalton getrennt (im Gerät gespeichert), „Ansage probehören“.
+- Musik: `navigator.audioSession.type = 'transient'` (Safari), damit Spotify leiser wird statt stoppt. Nur im Vordergrund mit Display an.
+
 Noch offen: externer Zugang für coach-mcp (OAuth-Vorstufe wie beim Garmin-MCP, am Pi nach Freigabe, Schritte in `docs/mcp.md`),
 danach der monatliche Claude-Job (Prompt in `docs/mcp.md`). Phase 4 (Web-Push, Gewichtsverlauf, Rundenzeiten) nur bei Bedarf.
