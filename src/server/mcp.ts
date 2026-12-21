@@ -133,6 +133,28 @@ export function mcpTools(db: Db): Tool[] {
       },
     },
     {
+      name: 'create_exercise',
+      description: 'Legt eine neue Übung an (Name, Ort, Geräte per Name, Stichworte). Übungen haben keinen Entwurfsstatus: sie sind sofort '
+        + 'in der Übungsliste, werden aber erst in einem Workout benutzt, das als Entwurf liegt. Vorhandene Namen werden abgelehnt. '
+        + 'Geräte müssen existieren (get_equipment).',
+      inputSchema: obj({
+        name: { type: 'string' },
+        location: { type: 'string', enum: ['gym', 'home', 'away', 'any'] },
+        equipment: { type: 'array', items: { type: 'string' } },
+        unilateral: { type: 'boolean' },
+        cues: { type: 'array', items: { type: 'string' } },
+        mistakes: { type: 'array', items: { type: 'string' } },
+        summary: { type: 'string' },
+      }, ['name', 'location']),
+      annotations: WRITE,
+      run: (a) => {
+        // Der Import ließe eine vorhandene Übung unverändert stehen; hier soll Claude das ausdrücklich erfahren.
+        const want = String(a.name ?? '').trim().toLowerCase();
+        if (boot().exercises.some((x) => x.name.trim().toLowerCase() === want)) throw new ToolError(`Nicht gespeichert:\n- Eine Übung „${a.name}“ gibt es schon.`);
+        return importOrThrow(db, { version: 1, exercises: [a], workouts: [] });
+      },
+    },
+    {
       name: 'create_workout',
       description: 'Legt ein Workout als Entwurf an, optional mit neuen Übungen. ' + RULES_TEXT,
       inputSchema: obj({ workout: { type: 'object' }, exercises: { type: 'array', items: { type: 'object' } } }, ['workout']),
