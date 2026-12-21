@@ -7,7 +7,7 @@ import type { Source } from '../shared/types.ts';
 
 const key = (s: string) => s.trim().toLocaleLowerCase('de');
 const names = (db: Db, table: 'exercises' | 'equipment' | 'workouts' | 'plans') =>
-  (db.prepare(`SELECT name FROM ${table}`).all() as { name: string }[]).map((r) => r.name);
+  (db.prepare(`SELECT name FROM ${table}${table === 'workouts' ? ' WHERE deleted_at IS NULL' : ''}`).all() as { name: string }[]).map((r) => r.name);
 
 export function checkTransfer(db: Db, raw: unknown): TransferResult {
   return validateTransfer(raw, { exercises: names(db, 'exercises'), equipment: names(db, 'equipment'), workouts: names(db, 'workouts'), plans: names(db, 'plans') });
@@ -38,7 +38,7 @@ export function importTransfer(db: Db, raw: unknown, source: Source): TransferRe
       w.items.forEach((it, i) => insI.run(wid, i + 1, it.block ?? 'A', it.exercise ? exId.get(key(it.exercise))! : null, it.label ?? null,
         it.sets ?? null, it.reps ?? null, it.duration_s ?? null, it.distance_m ?? null, it.target_weight_kg ?? null, it.target_zone ?? null, it.rest_s ?? null, it.note ?? null));
     }
-    const wId = new Map((db.prepare('SELECT id, name FROM workouts').all() as { id: number; name: string }[]).map((w) => [key(w.name), w.id]));
+    const wId = new Map((db.prepare('SELECT id, name FROM workouts WHERE deleted_at IS NULL').all() as { id: number; name: string }[]).map((w) => [key(w.name), w.id]));
     const insP = db.prepare("INSERT INTO plans (name, valid_from, valid_to, status) VALUES (?, ?, ?, 'draft')");
     const insPW = db.prepare('INSERT OR IGNORE INTO plan_workouts (plan_id, workout_id) VALUES (?, ?)');
     for (const p of plans) {
@@ -83,7 +83,7 @@ export interface PlanView { id: number; name: string; valid_from: string | null;
 
 export function listPlans(db: Db): PlanView[] {
   const plans = db.prepare('SELECT * FROM plans ORDER BY COALESCE(valid_from, \'9999\') DESC, id DESC').all() as any[];
-  const pw = db.prepare('SELECT w.id, w.name, w.status FROM plan_workouts pw JOIN workouts w ON w.id = pw.workout_id WHERE pw.plan_id = ? ORDER BY w.name');
+  const pw = db.prepare('SELECT w.id, w.name, w.status FROM plan_workouts pw JOIN workouts w ON w.id = pw.workout_id WHERE pw.plan_id = ? AND w.deleted_at IS NULL ORDER BY w.name');
   return plans.map((p) => ({ id: p.id, name: p.name, valid_from: p.valid_from, valid_to: p.valid_to, status: p.status, workouts: pw.all(p.id) as any[] }));
 }
 

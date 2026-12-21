@@ -186,6 +186,13 @@ Morgenjob: nicht nötig, der 30-min-Abruf deckt den Morgen ab.
   Mobility Schulter; neuer Inhalt, Status bleibt) oder entfernt (Hyrox kurz zuhause, Mobility Abend; mit Verlauf pausiert).
   Neue Übungen: Glute Bridge, Ausfallschritt mit Rotation, 90/90 Hüftrotation, Kindhaltung, BWS-Rotation, Wandengel, Band Dislocates.
 
+## Workouts löschen
+
+- Detailansicht → „TRAINING LÖSCHEN“ (mit Rückfrage). `DELETE /api/workouts/:id`. Kein MCP-Werkzeug dafür.
+- Das Workout verschwindet aus Workouts, Vorschlägen (Tagesvorschläge werden neu gewürfelt), Plänen, Export und MCP.
+- Intern bleibt die Zeile mit `deleted_at` erhalten: Verlauf und noch nicht synchronisierte Trainings vom iPhone verweisen weiter darauf.
+  Migrationen sehen gelöschte Seed-Workouts und legen sie nicht neu an. Der Name ist wieder frei (Import).
+
 ## Ton und Ansagen im Training
 
 - Logik rein und getestet in `src/shared/voice.ts`: laufende Zeitphase (Pause, Satzpause, geführter Schritt, Station, Flow-Runde) → geplante Ansagen.

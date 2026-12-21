@@ -3,7 +3,7 @@ import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import type { Db } from './db.ts';
 import { registerAuth, type AuthConfig } from './auth.ts';
-import { lastEntries, listSessions, loadBootstrap, suggestions, syncSessions } from './service.ts';
+import { lastEntries, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout } from './service.ts';
 import { refreshGarmin } from './garmin.ts';
 import { buildPayload, isBikeWorkout, mywhooshConfigured, uploadToMyWhoosh } from './mywhoosh.ts';
 import { getWeather } from './weather.ts';
@@ -83,8 +83,14 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   app.put<{ Params: { id: string }; Body: { status?: string } }>('/api/workouts/:id', async (req, reply) => {
     const status = req.body?.status;
     if (!['draft', 'active', 'paused'].includes(String(status))) return reply.code(400).send({ error: 'bad status' });
-    const r = db.prepare('UPDATE workouts SET status = ? WHERE id = ?').run(String(status), Number(req.params.id));
+    const r = db.prepare('UPDATE workouts SET status = ? WHERE id = ? AND deleted_at IS NULL').run(String(status), Number(req.params.id));
     if (r.changes === 0) return reply.code(404).send({ error: 'not found' });
+    return { ok: true };
+  });
+
+  // Löschen (nur in der App, kein MCP-Werkzeug): Verlauf bleibt erhalten.
+  app.delete<{ Params: { id: string } }>('/api/workouts/:id', async (req, reply) => {
+    if (!deleteWorkout(db, Number(req.params.id))) return reply.code(404).send({ error: 'not found' });
     return { ok: true };
   });
 

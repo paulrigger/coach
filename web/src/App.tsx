@@ -117,7 +117,8 @@ export function App() {
         )}
         {view.name === 'workouts' && <WorkoutList boot={boot} open={(w) => setView({ name: 'detail', workout: w })} onChanged={reloadBoot} />}
         {view.name === 'detail' && (
-          <WorkoutDetail boot={boot} w={view.workout} onBack={() => setView({ name: 'workouts' })} onRun={(uuid) => setView({ name: 'run', uuid })} />
+          <WorkoutDetail boot={boot} w={view.workout} onBack={() => setView({ name: 'workouts' })} onRun={(uuid) => setView({ name: 'run', uuid })}
+            onDeleted={() => { reloadBoot(); setView({ name: 'workouts' }); }} />
         )}
         {view.name === 'history' && <History refreshKey={tick} />}
         {view.name === 'settings' && (

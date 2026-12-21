@@ -111,4 +111,5 @@ export const api = {
   mywhooshUpload: (id: number) => call<{ ok: true; response: unknown }>('POST', `/api/workouts/${id}/mywhoosh`),
   saveExercise: (id: number, body: Record<string, unknown>) => call<{ ok: true }>('PUT', `/api/exercises/${id}`, body),
   setWorkoutStatus: (id: number, status: 'draft' | 'active' | 'paused') => call<{ ok: true }>('PUT', `/api/workouts/${id}`, { status }),
+  deleteWorkout: (id: number) => call<{ ok: true }>('DELETE', `/api/workouts/${id}`),
 };

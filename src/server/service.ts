@@ -33,7 +33,7 @@ export function loadBootstrap(db: Db): Bootstrap {
     });
     itemsByWorkout.set(r.workout_id, list);
   }
-  const workouts: Workout[] = (db.prepare('SELECT * FROM workouts ORDER BY id').all() as any[]).map((r) => {
+  const workouts: Workout[] = (db.prepare('SELECT * FROM workouts WHERE deleted_at IS NULL ORDER BY id').all() as any[]).map((r) => {
     const items = itemsByWorkout.get(r.id) ?? [];
     const eq = new Set<number>();
     for (const it of items) if (it.exercise_id !== null) for (const e of exById.get(it.exercise_id)?.equipment_ids ?? []) eq.add(e);
@@ -200,4 +200,22 @@ export function lastEntries(db: Db, workoutId: number) {
   const s = db.prepare('SELECT id FROM sessions WHERE workout_id = ? AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1').get(workoutId) as any;
   if (!s) return [];
   return db.prepare('SELECT item_position, round_or_set, kind, reps, weight_kg, duration_s FROM session_entries WHERE session_id = ?').all(s.id);
+}
+
+/** Workout löschen: verschwindet aus Workouts, Vorschlägen, Plänen, Export und MCP. Die Zeile bleibt unsichtbar erhalten,
+ *  damit Verlauf und noch nicht synchronisierte Trainings vom iPhone weiter darauf verweisen können. false = nicht gefunden. */
+export function deleteWorkout(db: Db, id: number, now = new Date()): boolean {
+  db.exec('BEGIN');
+  try {
+    const r = db.prepare("UPDATE workouts SET deleted_at = ?, status = 'paused' WHERE id = ? AND deleted_at IS NULL").run(now.toISOString(), id);
+    if (r.changes === 0) { db.exec('ROLLBACK'); return false; }
+    db.prepare('DELETE FROM plan_workouts WHERE workout_id = ?').run(id);
+    // Tagesvorschläge, in denen es vorkommt, neu würfeln lassen
+    db.prepare('DELETE FROM daily_suggestions WHERE (date, location) IN (SELECT date, location FROM daily_suggestions WHERE workout_id = ?)').run(id);
+    db.exec('COMMIT');
+    return true;
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
 }

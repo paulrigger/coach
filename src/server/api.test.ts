@@ -356,3 +356,30 @@ test('content-v1 on an old database: revised content replaces old items, status 
   assert.ok(kbRow.est_minutes >= 10);
   assert.equal(abendRow.status, 'paused');
 });
+
+test('delete: workout disappears everywhere, history and late syncs keep working, name is free again', async () => {
+  const hdr = { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' };
+  const payload = { version: 1, workouts: [{ name: 'Wegwerf Flow', category: 'kettlebell', format: 'flow', location: 'home', intensity: 'easy', est_minutes: 12,
+    rounds: 4, rest_between_rounds_s: 60, items: [{ exercise: 'Swings', reps: 15 }, { exercise: 'Goblet Squats', reps: 10 }] }],
+    plans: [{ name: 'Wegwerf Plan', workouts: ['Wegwerf Flow'] }] };
+  await app.inject({ method: 'POST', url: '/api/import', headers: hdr, payload: { payload } });
+  const w = (await boot()).workouts.find((x) => x.name === 'Wegwerf Flow')!;
+  // ein Training davon, das erst nach dem Löschen vom iPhone synchronisiert wird
+  const late = { uuid: 'late-sync-1', workout_id: w.id, workout_snapshot: w, started_at: new Date().toISOString(), finished_at: new Date().toISOString(),
+    rpe: 5, rating: null, note: null, entries: [] };
+  assert.equal((await app.inject({ method: 'DELETE', url: `/api/workouts/${w.id}`, headers: hdr })).statusCode, 200);
+  assert.equal((await app.inject({ method: 'DELETE', url: `/api/workouts/${w.id}`, headers: hdr })).statusCode, 404);
+  assert.ok(!(await boot()).workouts.some((x) => x.id === w.id));
+  const plans = (await app.inject({ method: 'GET', url: '/api/plans', headers: hdr })).json();
+  assert.deepEqual(plans.find((p: any) => p.name === 'Wegwerf Plan').workouts, []);
+  const ex = (await app.inject({ method: 'GET', url: '/api/export', headers: hdr })).json();
+  assert.ok(!ex.workouts.some((x: any) => x.name === 'Wegwerf Flow'));
+  assert.equal((await app.inject({ method: 'PUT', url: `/api/workouts/${w.id}`, headers: hdr, payload: { status: 'active' } })).statusCode, 404);
+  const sync = await app.inject({ method: 'POST', url: '/api/sessions/sync', headers: hdr, payload: { sessions: [late] } });
+  assert.equal(sync.statusCode, 200);
+  const hist = (await app.inject({ method: 'GET', url: '/api/sessions', headers: hdr })).json();
+  assert.ok(hist.some((s: any) => s.uuid === 'late-sync-1' && s.workout_snapshot.name === 'Wegwerf Flow'));
+  // Name ist wieder frei
+  const again = await app.inject({ method: 'POST', url: '/api/import/preview', headers: hdr, payload: { payload: { workouts: payload.workouts } } });
+  assert.equal(again.json().ok, true);
+});

@@ -164,6 +164,8 @@ function migrateColumns(db: Db) {
     for (const w of SEED_ROWING) if (w.hint) upd.run(w.hint, w.name);
   }
   if (!cols('equipment').includes('portable')) db.exec('ALTER TABLE equipment ADD COLUMN portable INTEGER');
+  // Gelöschte Workouts: ausgeblendet, Zeile bleibt (Verlauf und spätere Syncs verweisen darauf).
+  if (!cols('workouts').includes('deleted_at')) db.exec('ALTER TABLE workouts ADD COLUMN deleted_at TEXT');
   if (!cols('workouts').includes('runs_on')) {
     db.exec('ALTER TABLE workouts ADD COLUMN runs_on TEXT');
     // Bestehende Rudereinheiten mit SmartRow-Hinweis laufen in SmartRow.

@@ -297,3 +297,6 @@ textarea { resize: vertical; }
 
 /* Ablauf: Pausenzeile bei Runden */
 .plan .plan-pause { border-top: 1px dashed var(--border-hairline); }
+
+/* Detail: Löschen dezent, aber erkennbar */
+.danger-link { color: var(--status-warn); margin-top: 24px; align-self: flex-start; }

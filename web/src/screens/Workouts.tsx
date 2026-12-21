@@ -103,9 +103,14 @@ export function WorkoutList({ boot, open, onChanged }: ListProps) {
   );
 }
 
-interface DetailProps { boot: Bootstrap & { cached: boolean }; w: Workout; onBack: () => void; onRun: (uuid: string) => void }
+interface DetailProps { boot: Bootstrap & { cached: boolean }; w: Workout; onBack: () => void; onRun: (uuid: string) => void; onDeleted: () => void }
 
-export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
+export function WorkoutDetail({ boot, w, onBack, onRun, onDeleted }: DetailProps) {
+  const [delMsg, setDelMsg] = useState<string | null>(null);
+  const remove = async () => {
+    if (!window.confirm(`„${w.name}“ löschen?\n\nEs verschwindet aus Workouts, Vorschlägen und Plänen. Dein Verlauf bleibt erhalten.`)) return;
+    try { await api.deleteWorkout(w.id); onDeleted(); } catch { setDelMsg('Löschen nur mit Verbindung möglich'); }
+  };
   const names = new Map(boot.exercises.map((e) => [e.id, e.name]));
   const [cueEx, setCueEx] = useState<Exercise | null>(null);
   /** Übungshilfe aus der Plan-Liste: wie im Training, Übung über die Item-ID suchen. */
@@ -193,6 +198,8 @@ export function WorkoutDetail({ boot, w, onBack, onRun }: DetailProps) {
           {mwMsg && <p className="mono small">{mwMsg}</p>}
         </>
       )}
+      <button className="link mono small danger-link" onClick={remove} disabled={boot.cached}>TRAINING LÖSCHEN</button>
+      {delMsg && <p className="mono small warn">{delMsg}</p>}
       {cueEx && <CueSheet ex={cueEx} equipment={boot.equipment} onClose={() => setCueEx(null)} onSaved={() => setCueEx(null)} />}
     </div>
   );
