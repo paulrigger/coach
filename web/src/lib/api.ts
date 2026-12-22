@@ -8,7 +8,12 @@ export class OfflineError extends Error {}
 
 export interface GarminActivity { id: string; type: string | null; label: string; name: string | null; started_at: string; duration_s: number | null; avg_hr: number | null; hard: boolean }
 export interface ImportCheck { ok: boolean; errors: string[]; warnings: string[]; summary?: { newExercises: string[]; workouts: string[]; plans: string[] } }
-export interface PlanView { id: number; name: string; valid_from: string | null; valid_to: string | null; status: string; workouts: { id: number; name: string; status: string }[] }
+export interface PlanItemView {
+  position: number; block: string; exercise: string | null; label: string | null; sets: number | null; reps: number | null;
+  duration_s: number | null; distance_m: number | null; rest_s: number | null; target_zone: string | null;
+}
+export interface PlanView { id: number; name: string; valid_from: string | null; valid_to: string | null; status: string;
+  workouts: { id: number; name: string; status: string; items: PlanItemView[] }[] }
 
 export interface WeatherPlace { name: string; lat: number; lon: number; source: 'setting' | 'env' | 'default' }
 export interface GeoResult { name: string; detail: string; lat: number; lon: number }

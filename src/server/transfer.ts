@@ -79,12 +79,22 @@ export function exportTransfer(db: Db): TransferPayload & { exported_at: string;
   };
 }
 
-export interface PlanView { id: number; name: string; valid_from: string | null; valid_to: string | null; status: string; workouts: { id: number; name: string; status: string }[] }
+export interface PlanItemView {
+  position: number; block: string; exercise: string | null; label: string | null; sets: number | null; reps: number | null;
+  duration_s: number | null; distance_m: number | null; rest_s: number | null; target_zone: string | null;
+}
+export interface PlanView { id: number; name: string; valid_from: string | null; valid_to: string | null; status: string;
+  workouts: { id: number; name: string; status: string; items: PlanItemView[] }[] }
 
 export function listPlans(db: Db): PlanView[] {
   const plans = db.prepare('SELECT * FROM plans ORDER BY COALESCE(valid_from, \'9999\') DESC, id DESC').all() as any[];
   const pw = db.prepare('SELECT w.id, w.name, w.status FROM plan_workouts pw JOIN workouts w ON w.id = pw.workout_id WHERE pw.plan_id = ? AND w.deleted_at IS NULL ORDER BY w.name');
-  return plans.map((p) => ({ id: p.id, name: p.name, valid_from: p.valid_from, valid_to: p.valid_to, status: p.status, workouts: pw.all(p.id) as any[] }));
+  const items = db.prepare(`SELECT wi.position, wi.block, e.name AS exercise, wi.label, wi.sets, wi.reps, wi.duration_s, wi.distance_m, wi.rest_s, wi.target_zone
+    FROM workout_items wi LEFT JOIN exercises e ON e.id = wi.exercise_id WHERE wi.workout_id = ? ORDER BY wi.position`);
+  return plans.map((p) => ({
+    id: p.id, name: p.name, valid_from: p.valid_from, valid_to: p.valid_to, status: p.status,
+    workouts: (pw.all(p.id) as any[]).map((w) => ({ ...w, items: items.all(w.id) as unknown as PlanItemView[] })),
+  }));
 }
 
 /**

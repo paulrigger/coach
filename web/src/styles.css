@@ -328,3 +328,9 @@ textarea { resize: vertical; }
 .cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-top: 10px; color: var(--text-secondary); }
 .cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .hist-head { display: flex; justify-content: space-between; align-items: center; }
+
+/* Pläne: Aktionen kompakt in einer Zeile, Details aufklappbar */
+.plan-actions { align-self: flex-start; }
+.plan-details { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.plan-workout { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; border-left: 2px solid var(--border-hairline); }
+.plan-item { color: var(--text-secondary); }

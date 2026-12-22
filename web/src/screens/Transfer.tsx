@@ -1,6 +1,7 @@
 // Austausch und Pläne im Tab Workouts: JSON einfügen → prüfen → als Entwurf speichern; alles exportieren; Pläne aktivieren.
 import { useEffect, useState } from 'react';
 import { api, type ImportCheck, type PlanView } from '../lib/api.ts';
+import { planLine } from '../../../src/shared/format.ts';
 
 /** API-Fehler mit Liste (400 beim Import) lesbar machen. */
 const errText = (e: unknown) => (e instanceof Error && e.message !== 'offline' ? e.message : 'Nur mit Verbindung möglich');
@@ -80,6 +81,7 @@ const fmtDate = (d: string | null) => (d ? d.split('-').reverse().join('.') : ''
 
 export function PlansSection({ refreshKey, onChanged }: { refreshKey: number; onChanged: () => void }) {
   const [plans, setPlans] = useState<PlanView[] | null>(null);
+  const [open, setOpen] = useState<Record<number, boolean>>({});
   const load = () => api.plans().then(setPlans).catch(() => setPlans(null));
   useEffect(() => { void load(); }, [refreshKey]);
   if (!plans || plans.length === 0) return null;
@@ -87,6 +89,7 @@ export function PlansSection({ refreshKey, onChanged }: { refreshKey: number; on
     try { await api.setPlanStatus(p.id, status); await load(); onChanged(); } catch { /* offline */ }
   };
   const word = { draft: 'ENTWURF', active: 'AKTIV', paused: 'PAUSIERT' } as Record<string, string>;
+  const toggle = (id: number) => setOpen((o) => ({ ...o, [id]: !o[id] }));
   return (
     <section>
       <div className="section-head mono label">PLÄNE · {plans.length}</div>
@@ -97,9 +100,27 @@ export function PlansSection({ refreshKey, onChanged }: { refreshKey: number; on
             <span className="mono small dim">{word[p.status] ?? p.status}{p.valid_from || p.valid_to ? ` · ${fmtDate(p.valid_from)}–${fmtDate(p.valid_to)}` : ''}</span>
             <span className="mono small dim">{p.workouts.map((w) => w.name).join(' · ')}</span>
           </div>
-          {p.status !== 'active'
-            ? <button className="btn btn-small btn-paper" onClick={() => set(p, 'active')}>PLAN AKTIVIEREN</button>
-            : <button className="btn btn-small" onClick={() => set(p, 'paused')}>PAUSIEREN</button>}
+          <div className="row-gap plan-actions">
+            <button className="btn btn-small" onClick={() => toggle(p.id)} aria-expanded={!!open[p.id]}>{open[p.id] ? 'DETAILS ZU' : 'DETAILS'}</button>
+            {p.status !== 'active'
+              ? <button className="btn btn-small btn-paper" onClick={() => set(p, 'active')}>AKTIVIEREN</button>
+              : <button className="btn btn-small" onClick={() => set(p, 'paused')}>PAUSIEREN</button>}
+          </div>
+          {open[p.id] && (
+            <div className="plan-details">
+              {p.workouts.map((w) => (
+                <div key={w.id} className="plan-workout">
+                  <span className="display">{w.name}</span>
+                  {w.items.length === 0 && <span className="mono small dim">Ohne Übungen</span>}
+                  {w.items.map((it) => (
+                    <span key={it.position} className="mono small plan-item">
+                      {it.exercise ?? it.label ?? '—'}{it.label && it.exercise ? ` (${it.label})` : ''} · {planLine(it)}
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ))}
     </section>
