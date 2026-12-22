@@ -334,3 +334,5 @@ textarea { resize: vertical; }
 .plan-details { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
 .plan-workout { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; border-left: 2px solid var(--border-hairline); }
 .plan-item { color: var(--text-secondary); }
+.group-head { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; text-align: left; }
+.group-head.sub { padding-left: 24px; }

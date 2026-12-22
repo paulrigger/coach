@@ -82,6 +82,8 @@ const fmtDate = (d: string | null) => (d ? d.split('-').reverse().join('.') : ''
 export function PlansSection({ refreshKey, onChanged }: { refreshKey: number; onChanged: () => void }) {
   const [plans, setPlans] = useState<PlanView[] | null>(null);
   const [open, setOpen] = useState<Record<number, boolean>>({});
+  /** Zugeklappte Gruppen: 'plans' = ganze Liste, sonst der Status. Standard: alles offen. */
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
   const load = () => api.plans().then(setPlans).catch(() => setPlans(null));
   useEffect(() => { void load(); }, [refreshKey]);
   if (!plans || plans.length === 0) return null;
@@ -90,39 +92,57 @@ export function PlansSection({ refreshKey, onChanged }: { refreshKey: number; on
   };
   const word = { draft: 'ENTWURF', active: 'AKTIV', paused: 'PAUSIERT' } as Record<string, string>;
   const toggle = (id: number) => setOpen((o) => ({ ...o, [id]: !o[id] }));
-  return (
-    <section>
-      <div className="section-head mono label">PLÄNE · {plans.length}</div>
-      {plans.map((p) => (
-        <div key={p.id} className="wrow">
-          <div className="wrow-main">
-            <span className="display wrow-title">{p.name}</span>
-            <span className="mono small dim">{word[p.status] ?? p.status}{p.valid_from || p.valid_to ? ` · ${fmtDate(p.valid_from)}–${fmtDate(p.valid_to)}` : ''}</span>
-            <span className="mono small dim">{p.workouts.map((w) => w.name).join(' · ')}</span>
-          </div>
-          <div className="row-gap plan-actions">
-            <button className="btn btn-small" onClick={() => toggle(p.id)} aria-expanded={!!open[p.id]}>{open[p.id] ? 'DETAILS ZU' : 'DETAILS'}</button>
-            {p.status !== 'active'
-              ? <button className="btn btn-small btn-paper" onClick={() => set(p, 'active')}>AKTIVIEREN</button>
-              : <button className="btn btn-small" onClick={() => set(p, 'paused')}>PAUSIEREN</button>}
-          </div>
-          {open[p.id] && (
-            <div className="plan-details">
-              {p.workouts.map((w) => (
-                <div key={w.id} className="plan-workout">
-                  <span className="display">{w.name}</span>
-                  {w.items.length === 0 && <span className="mono small dim">Ohne Übungen</span>}
-                  {w.items.map((it) => (
-                    <span key={it.position} className="mono small plan-item">
-                      {it.exercise ?? it.label ?? '—'}{it.label && it.exercise ? ` (${it.label})` : ''} · {planLine(it)}
-                    </span>
-                  ))}
-                </div>
+  const flip = (key: string) => setClosed((c) => ({ ...c, [key]: !c[key] }));
+  const groups: { key: 'active' | 'draft' | 'paused'; title: string }[] = [
+    { key: 'active', title: 'AKTIV' }, { key: 'draft', title: 'ENTWURF' }, { key: 'paused', title: 'PAUSIERT' },
+  ];
+  const renderPlan = (p: PlanView) => (
+    <div key={p.id} className="wrow">
+      <div className="wrow-main">
+        <span className="display wrow-title">{p.name}</span>
+        <span className="mono small dim">{word[p.status] ?? p.status}{p.valid_from || p.valid_to ? ` · ${fmtDate(p.valid_from)}–${fmtDate(p.valid_to)}` : ''}</span>
+        <span className="mono small dim">{p.workouts.map((w) => w.name).join(' · ')}</span>
+      </div>
+      <div className="row-gap plan-actions">
+        <button className="btn btn-small" onClick={() => toggle(p.id)} aria-expanded={!!open[p.id]}>{open[p.id] ? 'DETAILS ZU' : 'DETAILS'}</button>
+        {p.status !== 'active'
+          ? <button className="btn btn-small btn-paper" onClick={() => set(p, 'active')}>AKTIVIEREN</button>
+          : <button className="btn btn-small" onClick={() => set(p, 'paused')}>PAUSIEREN</button>}
+      </div>
+      {open[p.id] && (
+        <div className="plan-details">
+          {p.workouts.map((w) => (
+            <div key={w.id} className="plan-workout">
+              <span className="display">{w.name}</span>
+              {w.items.length === 0 && <span className="mono small dim">Ohne Übungen</span>}
+              {w.items.map((it) => (
+                <span key={it.position} className="mono small plan-item">
+                  {it.exercise ?? it.label ?? '—'}{it.label && it.exercise ? ` (${it.label})` : ''} · {planLine(it)}
+                </span>
               ))}
             </div>
-          )}
+          ))}
         </div>
-      ))}
+      )}
+    </div>
+  );
+  return (
+    <section>
+      <button className="section-head mono label group-head" onClick={() => flip('plans')} aria-expanded={!closed.plans}>
+        PLÄNE · {plans.length} <span aria-hidden="true">{closed.plans ? '▸' : '▾'}</span>
+      </button>
+      {!closed.plans && groups.map((g) => {
+        const list = plans.filter((p) => p.status === g.key);
+        if (list.length === 0) return null;
+        return (
+          <div key={g.key}>
+            <button className="section-head mono label group-head sub" onClick={() => flip(g.key)} aria-expanded={!closed[g.key]}>
+              {g.title} · {list.length} <span aria-hidden="true">{closed[g.key] ? '▸' : '▾'}</span>
+            </button>
+            {!closed[g.key] && list.map(renderPlan)}
+          </div>
+        );
+      })}
     </section>
   );
 }
