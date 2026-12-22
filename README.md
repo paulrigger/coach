@@ -149,6 +149,38 @@ Täglich per Cron, z. B. um 03:20:
   `rowing-v2` ersetzt „Schwelle 4 × 4 min“ durch „5 × 2:00“ (Intermediate › 04) und „4 × 500 m“ durch „6 × 500 m“ (SR Favorites › 05).
   Die Pyramide ist pausiert, bis ein passendes Preset feststeht. Alte Einheiten mit Verlauf bleiben pausiert erhalten.
 
+## Heute-Empfehlung: Regeln und Ablauf
+
+Quelle im Code: `src/shared/rules.ts` (Tageslimit, Schwellen in `RULES`), `src/shared/pick.ts` (Kartenauswahl), `src/server/service.ts` (Zusammenbau und Cache).
+
+**1. Tageslimit.** Es startet bei „hart“. Jede zutreffende Regel deckelt es, es gilt die strengste:
+
+| Bedingung | Höchstes Niveau |
+|---|---|
+| Readiness unter 30 | Pause |
+| Readiness 30–49 | locker |
+| Readiness 50–69 | moderat |
+| Schlaf unter 60 | moderat |
+| letzte harte Einheit vor weniger als 24 h | moderat |
+| Erholungszeit über 24 h | locker |
+| Anaerob über Ziel (Belastungsfokus) | moderat |
+
+- Readiness, Schlaf und Erholung zählen nur mit frischen Garmin-Daten (nicht älter als 24 h). Sonst steht „Ohne Garmin-Daten“ oder „veraltet“ in der Begründung.
+- „Hart“ heißt RPE ≥ 8 oder Ø-Puls ab 150 (`hardHrAvg`).
+- Hoch aerob zu gering: Der Belastungsfokus schiebt eine passende Ausdauer-Einheit nach vorn. Das Tageslimit bleibt davon unberührt.
+
+**2. Kartenauswahl** (`pickCards`). Es erscheinen 3–4 Karten aus aktiven Workouts:
+1. Passend zum Tageslimit zuerst, Einheiten darüber danach.
+2. Innerhalb davon: am längsten nicht gemacht zuerst, nie gemacht ganz vorne, Gleichstand zufällig.
+3. Eine Karte je Kategorie, dann auffüllen.
+4. Mindestens eine lockere Option.
+
+Eine Karte ist die Empfehlung und wird hervorgehoben. Ihre Begründung nennt die zutreffenden Regeln mit Zahlen.
+
+**3. Wann neu berechnet wird.** Garmin wird alle 30 Minuten abgerufen. Die Vorschläge werden beim Öffnen der App gespeichert, pro Tag und Ort. Neu berechnet werden sie nur, wenn sich Tageslimit, Belastungsfokus oder Wetter ändern oder wenn du „Andere Vorschläge“ tippst.
+
+Ein Morgenjob ist nicht nötig, der 30-Minuten-Abruf deckt den Morgen ab.
+
 ## Arbeitsregeln für Änderungen
 
 - Die **Grundidee** (oben) gilt für jedes neue Feature und jedes neue Workout.
