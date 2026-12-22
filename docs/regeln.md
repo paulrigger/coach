@@ -1,0 +1,88 @@
+# Regeln
+
+Alle Schwellen stehen in `src/shared/rules.ts` (`RULES`). Sie sind Startwerte und werden nach Erfahrung angepasst.
+Jede Regel hat einen Test in `rules.test.ts`.
+
+## Heute-Empfehlung
+
+Quellen: `rules.ts` (Tageslimit), `pick.ts` (Kartenauswahl), `service.ts` (Zusammenbau und Cache).
+
+### 1. Tageslimit
+
+Es startet bei „hart“. Jede zutreffende Regel deckelt es, es gilt die strengste.
+
+| Bedingung | Höchstes Niveau |
+|---|---|
+| Readiness unter 30 | Pause |
+| Readiness 30–49 | locker |
+| Readiness 50–69 | moderat |
+| Schlaf unter 60 | moderat |
+| letzte harte Einheit vor weniger als 24 h | moderat |
+| Erholungszeit über 24 h | locker |
+| Anaerob über Ziel (Belastungsfokus) | moderat |
+
+- Readiness, Schlaf und Erholung zählen nur mit frischen Garmin-Daten (nicht älter als 24 h). Sonst steht „Ohne Garmin-Daten“ oder „veraltet“ in der Begründung.
+- „Hart“ heißt RPE ≥ 8 oder Ø-Puls ab 150 (`hardHrAvg`, ≈ 89 % der Laktatschwelle bei 168 bpm).
+- Hoch aerob zu gering: Der Belastungsfokus schiebt eine passende Ausdauer-Einheit nach vorn. Das Tageslimit bleibt davon unberührt.
+
+### 2. Kartenauswahl (`pickCards`)
+
+3–4 Karten aus aktiven Workouts:
+1. Passend zum Tageslimit zuerst, Einheiten darüber danach.
+2. Innerhalb davon: am längsten nicht gemacht zuerst, nie gemacht ganz vorne, Gleichstand zufällig.
+3. Eine Karte je Kategorie, dann auffüllen.
+4. Mindestens eine lockere Option.
+
+Eine Karte ist die Empfehlung und wird hervorgehoben. Ihre Begründung nennt die zutreffenden Regeln mit Zahlen.
+
+### 3. Wann neu berechnet wird
+
+Garmin wird alle 30 Minuten abgerufen. Vorschläge werden beim Öffnen der App gespeichert, pro Tag und Ort.
+Neu berechnet werden sie nur, wenn sich Tageslimit, Belastungsfokus oder Wetter ändern oder wenn „Andere Vorschläge“ getippt wird.
+Ein Morgenjob ist bewusst nicht vorhanden, der 30-Minuten-Abruf deckt den Morgen ab.
+
+## Ort und Wetter
+
+- **Zuhause** ist alles da außer Studio. **Unterwegs** fragt Heute einmal am Tag „Was hast du dabei?“. Zur Auswahl stehen mobile Geräte
+  (`src/shared/place.ts`). Vorschläge kommen nur für Workouts, deren Geräte dabei sind.
+- Draußen-Einheiten (Ort „unterwegs“) brauchen zusätzlich passendes Wetter (`outdoorCheck` in `src/shared/weather.ts`):
+  Temperatur 5–30 °C, Wind bis 35 km/h, Regenwahrscheinlichkeit bis 30 %. Tageslicht: „Noch zu dunkel“, solange weniger als
+  60 min nach Sonnenaufgang sind. „Bald dunkel“, wenn bis Sonnenuntergang weniger als Dauer + 30 min bleiben.
+- **Laufen** (`runs_on = garmin`): Die Uhr gibt Pace und Dauer vor. Coach schlägt den Lauf nur vor, wenn 60 min + 30 min Puffer vor
+  Sonnenuntergang bleiben.
+- **Ausfahrten** (`runs_on = free`): keine Watt, keine Zone, keine Dauer. Die Dauer (Rennrad 90, sonst 60 min) gilt nur für die Tageslicht-Regel.
+
+## Rudern
+
+Nur Einheiten, die es in SmartRow exakt als Preset gibt oder die als einfache Zeitfahrt laufen. Die Presets stehen im Hinweisfeld
+(`hint`) des Workouts, z. B. „Intermediate › 04“.
+
+## Begriffe im Ablauf (`src/shared/structure.ts`)
+
+- **Runde:** alle Übungen einmal nacheinander (Flow, Zirkel). **Pause nach jeder Runde**, nicht nach der letzten.
+- **Satz:** dieselbe Übung mehrmals (Kraft, Intervalle, geführt). Kraft: Pause nach jedem Satz. Geführt: Pause zwischen den Sätzen.
+- Jede Zeile hat die Form „3 Sätze × 8 Wdh. · Pause 1 min 30 s nach jedem Satz · Zone 4 · Hinweis“.
+- **Minuten = Inhalt:** `estimateMinutes` rechnet die Dauer wie der Runner (Wdh. 3 s, 500 m ≈ 2 min, 10 s Wechsel, „je Seite“ doppelt).
+  Der Import warnt bei Abweichung über 35 % und bei Einheiten unter 10 min.
+
+## Harte Einheit und Rotation (Garmin-Aktivitäten)
+
+- Coach-Trainings: „hart“ nach RPE oder Ø-Puls. Uhr-Aktivitäten zählen über den Ø-Puls.
+- Regel „letzte harte Einheit“ (`hoursSinceLastHard`, `src/shared/activity.ts`): Coach-Trainings und Uhr-Aktivitäten der letzten 7 Tage.
+- **Rotation:** `running`, `trail_running`, `treadmill_running` zählen für „Laufen“, `road_biking` für „Ausfahrt Rennrad“,
+  `gravel_cycling` für Gravel, `mountain_biking` für MTB. Allgemeines `cycling` (Alltagsfahrten) zählt bewusst nicht.
+
+## Ansagen im Training (`src/shared/voice.ts`)
+
+- Die laufende Zeitphase (Pause, Satzpause, geführter Schritt, Station, Flow-Runde) erzeugt geplante Ansagen.
+- Zu Beginn „Pause, 1 Minute 30. Danach: …“, „Runde 3 von 5“, „Letzte Runde“, „Halbzeit“ ab 2 min, „drei, zwei, eins“ vor jedem Ende auf Zeit.
+- Veraltetes wird nicht nachgeholt: Zahlen nach 0,9 s, Ansagen nach 4 s verworfen.
+- Der Stumm-Knopf im Training schaltet Ansagen und Signalton gemeinsam ab. Die Einstellungen bleiben unverändert.
+- Audio: Während des Trainings ist die Audio-Session `playback` (Ansagen auch bei stummem Gerät), sonst `transient` (Musik wird nur leiser).
+  Das wirkt nur im Vordergrund mit Display an.
+
+## Bewertung und Fortschritt
+
+- Einheiten bekommen RPE (1–10), Daumen und Sterne (1–5, wie es sich angefühlt hat).
+- `get_progress` (MCP) liefert Sätze, Wiederholungen, Gewicht und Zeit je Übung und Trainingstag.
+- Steigerungsregeln für Monatspläne stehen im Prompt in `docs/mcp.md`, nicht im Code.
