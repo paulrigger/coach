@@ -1,0 +1,18 @@
+# Vorlage für die Demo-Adresse. NICHT automatisch eingefügt: DNS-Eintrag anlegen, Backup der Caddy-Konfiguration,
+# dann Freigabe von Paul. Platzhalter <demo-host> durch die Adresse ersetzen (z. B. demo.<eigene Domain>).
+#   sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%F)
+#   cat deploy/Caddyfile.demo.snippet | sudo tee -a /etc/caddy/Caddyfile >/dev/null
+#   sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+<demo-host> {
+	reverse_proxy 127.0.0.1:8095
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+}

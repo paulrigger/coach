@@ -81,3 +81,13 @@ nur mit Freigabe und vorher mit Backup.
 
 Einrichtung und Prompt stehen in `docs/mcp.md`. Kurz: `COACH_MCP_PFAD` setzen, Container neu starten, im Claude-Connector die URL
 `https://<Host>/<PFAD>/mcp` eintragen. Der Wert gehört nicht in Chats oder Dokumente.
+
+## Demo-Instanz
+
+Eigene Instanz mit fiktiven Startdaten, ohne Login, ohne Garmin, MyWhoosh und MCP. Sie nutzt den aktuellen Code.
+
+- Compose-Datei: `deploy/docker-compose.demo.yml`. Sie lädt **bewusst nicht** die `.env`, damit keine Zugangsdaten in die Demo gelangen.
+- Start von Hand: `docker compose -f deploy/docker-compose.demo.yml up -d --build`. Der Sync-Timer deployt die Demo nicht.
+- Port 8095 nur lokal. Die Adresse über Caddy: Vorlage `deploy/Caddyfile.demo.snippet`, nur mit Freigabe und Backup einfügen.
+- Die Datenbank wird bei jedem Start neu aufgebaut (`DEMO=1`). Sie enthält die Startdaten (Übungen, Workouts, Geräte), keinen Verlauf.
+- Die Demo hat kein Heimnetz-Erkennen, keinen Garmin-Abruf und kein Wetter.
