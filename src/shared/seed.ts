@@ -297,3 +297,21 @@ export const REMOVED_WORKOUTS = ['Hyrox kurz zuhause', 'Mobility Abend'];
 
 export const SEED_WORKOUTS: WorkoutSeed[] = [...BASE_WORKOUTS, ...REVISED_WORKOUTS];
 export const SEED_EXERCISES: ExSeed[] = [...BASE_EXERCISES, ...NEW_EXERCISES];
+
+/** EMOM aus dem Reel (23.12.2026): ganzer Rücken ohne Klimmzug, eine Kettlebell, 20 Minuten. Migration emom-ruecken-v1. */
+export const EMOM_EXERCISES: ExSeed[] = [
+  { name: 'Gorilla Rows', summary: 'Breiter Stand, Hüfte weit nach hinten, Rücken lang; Kugel vor den Füßen abwechselnd einarmig zur Hüfte ziehen.',
+    location: 'home', unilateral: true, cues: ['Hüfte hinten, Rücken flach', 'Ellbogen nah am Körper zur Hüfte', 'Nicht aufdrehen'], mistakes: ['Runder Rücken', 'Aus dem Bizeps ziehen'], equip: ['Kettlebells'] },
+  { name: 'Pullover im Knien', summary: 'Kniend, Kugel mit beiden Händen an den Hörnern vor der Hüfte; mit langen Armen bogenförmig über Kopf und zurück, Rippen unten.',
+    location: 'home', cues: ['Bauch fest, Rippen unten', 'Arme lang, leicht gebeugt', 'Aus dem Lat zurückziehen'], mistakes: ['Hohlkreuz über Kopf', 'Schwung aus der Hüfte'], equip: ['Kettlebells'] },
+];
+
+export const EMOM_RUECKEN: WorkoutSeed = {
+  name: 'Rücken EMOM', category: 'kettlebell', format: 'emom', location: 'home', intensity: 'moderate', est: 20, rounds: 5, status: 'active',
+  items: [
+    { ex: 'Gorilla Rows', reps: 10, note: '5 je Seite' },
+    { ex: 'Pullover im Knien', reps: 10 },
+    { ex: 'Swings', reps: 15 },
+    { ex: 'Halos (abwechselnd)', reps: 10, note: '5 je Seite' },
+  ],
+};

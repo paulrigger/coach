@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { estimateMinutes } from '../shared/structure.ts';
-import { NEW_EXERCISES, REMOVED_WORKOUTS, REVISED_WORKOUTS, STRUCTURE_FIXES, PAUSED_ROWING, RETIRED_RIDES, RETIRED_ROWING, RETIRED_RUNS, SEED_RIDES, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
+import { EMOM_EXERCISES, EMOM_RUECKEN, NEW_EXERCISES, REMOVED_WORKOUTS, REVISED_WORKOUTS, STRUCTURE_FIXES, PAUSED_ROWING, RETIRED_RIDES, RETIRED_ROWING, RETIRED_RUNS, SEED_RIDES, SEED_EQUIPMENT, SEED_EXERCISES, SEED_ROWING, SEED_RUNNING, SEED_SUMMARY, SEED_WORKOUTS, type WorkoutSeed } from '../shared/seed.ts';
 
 export type Db = DatabaseSync;
 
@@ -19,6 +19,7 @@ export function openDb(path: string): Db {
   structureV1(db);
   contentV1(db);
   leonidasRestV1(db);
+  emomRueckenV1(db);
   // Tageslicht-Puffer für den Garmin-Lauf: mindestens 60 min (Garmin kann länger vorschlagen). Idempotent, läuft bei jedem Start.
   db.prepare("UPDATE workouts SET est_minutes = 60 WHERE name = 'Laufen' AND runs_on = 'garmin' AND source = 'seed' AND est_minutes < 60").run();
   return db;
@@ -480,6 +481,34 @@ function leonidasRestV1(db: Db) {
       db.prepare('UPDATE workouts SET rest_between_rounds_s = 120, est_minutes = COALESCE(?, est_minutes) WHERE id = ?').run(est, w.id);
     }
     db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, new Date().toISOString());
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+/** Neues Format EMOM mit erstem Workout „Rücken EMOM“ (Gorilla Rows, Pullover im Knien, Swings, Halos; 5 Runden à 4 min).
+ *  Einmal (Marke emom-ruecken-v1), aktiv, weil Paul es selbst gewünscht hat. Fehlende Übungen werden angelegt. */
+function emomRueckenV1(db: Db) {
+  const KEY = 'emom-ruecken-v1';
+  db.exec('CREATE TABLE IF NOT EXISTS seed_marks (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+  if (db.prepare('SELECT 1 FROM seed_marks WHERE key = ?').get(KEY)) return;
+  const now = new Date().toISOString();
+  db.exec('BEGIN');
+  try {
+    const eqId = new Map((db.prepare('SELECT id, name FROM equipment').all() as { id: number; name: string }[]).map((e) => [e.name, e.id]));
+    const insEx = db.prepare('INSERT OR IGNORE INTO exercises (name, location, is_unilateral, cues, common_mistakes, summary) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const x of EMOM_EXERCISES) {
+      insEx.run(x.name, x.location, x.unilateral ? 1 : 0, JSON.stringify(x.cues), JSON.stringify(x.mistakes), x.summary);
+      const id = (db.prepare('SELECT id FROM exercises WHERE name = ?').get(x.name) as { id: number }).id;
+      for (const e of x.equip) if (eqId.has(e)) db.prepare('INSERT OR IGNORE INTO exercise_equipment (exercise_id, equipment_id) VALUES (?, ?)').run(id, eqId.get(e)!);
+    }
+    if (!db.prepare('SELECT 1 FROM workouts WHERE name = ? AND deleted_at IS NULL').get(EMOM_RUECKEN.name)) {
+      const exId = new Map((db.prepare('SELECT id, name FROM exercises').all() as { id: number; name: string }[]).map((e) => [e.name, e.id]));
+      insertWorkouts(db, [EMOM_RUECKEN], exId, now);
+    }
+    db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, now);
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');

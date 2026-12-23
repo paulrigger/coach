@@ -405,3 +405,9 @@ textarea { resize: vertical; }
 .voice-line.hit { border-color: var(--accent-mobility); color: var(--text-primary); background: rgba(74, 139, 92, 0.18); }
 .voice-line.miss { border-color: var(--status-warn); color: var(--text-primary); }
 .mic-btn { margin-right: 0; color: var(--text-secondary); }
+
+/* EMOM */
+.emom-target { font-size: 44px; line-height: 1; }
+.emom-clock { display: flex; flex-direction: column; gap: 8px; }
+.emom-bar { height: 8px; background: var(--border-hairline); }
+.emom-bar span { display: block; height: 100%; background: var(--accent-kettlebell); }

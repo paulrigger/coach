@@ -17,7 +17,12 @@ export interface Step {
   round: number;
   /** Pausenschritt zwischen zwei Sätzen (nur geführt). */
   rest?: boolean;
+  /** EMOM: durationS ist das Intervall, reps die Vorgabe darin (Rest des Intervalls = Pause). */
+  emom?: boolean;
 }
+
+/** EMOM-Intervall eines Items: duration_s, sonst 60 s. */
+export const emomInterval = (it: Pick<WorkoutItem, 'duration_s'>) => it.duration_s ?? 60;
 
 export function itemName(item: WorkoutItem, exerciseNames: Map<number, string>): string {
   if (item.label) return item.label;
@@ -59,6 +64,19 @@ export function guidedSteps(w: Workout, names: Map<number, string>): Step[] {
   }
   return out;
 }
+
+/** EMOM: Runde für Runde jede Übung in ihrem Intervall; läuft nach Uhr (wie geführte Schritte auf Zeit). */
+export function emomSteps(w: Workout, names: Map<number, string>): Step[] {
+  const rounds = w.rounds ?? 1;
+  const out: Step[] = [];
+  for (let r = 1; r <= rounds; r++) {
+    for (const it of w.items) out.push({ ...stepOf(it, names), durationS: emomInterval(it), set: 1, round: r, emom: true });
+  }
+  return out;
+}
+
+/** Schritte, die nach Uhr weiterlaufen (geführt und EMOM). */
+export const timedSteps = (w: Workout, names: Map<number, string>) => (w.format === 'emom' ? emomSteps(w, names) : guidedSteps(w, names));
 
 /** Zirkel/Flow: die ganze Liste je Runde, `rounds` mal. */
 export function roundSteps(w: Workout, names: Map<number, string>): Step[] {

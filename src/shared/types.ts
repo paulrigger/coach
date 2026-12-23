@@ -1,5 +1,7 @@
 export type Category = 'cardio' | 'rowing' | 'strength' | 'kettlebell' | 'hyrox' | 'bodyweight' | 'mobility';
-export type Format = 'strength' | 'flow' | 'circuit' | 'guided';
+/** emom: „every minute on the minute“: jede Übung startet zu Beginn ihres Intervalls (duration_s, Standard 60 s),
+ *  Wiederholungen darin, Rest des Intervalls ist Pause; `rounds` Runden. Läuft nach Uhr weiter. */
+export type Format = 'strength' | 'flow' | 'circuit' | 'guided' | 'emom';
 export type Intensity = 'easy' | 'moderate' | 'hard';
 /** Tageslage auf dem Heute-Screen. */
 export type DayLocation = 'studio' | 'home' | 'away';

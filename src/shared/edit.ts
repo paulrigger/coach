@@ -31,7 +31,7 @@ export function validateEdit(e: WorkoutEdit, w: Pick<Workout, 'format' | 'runs_o
   if (e.name.length > 80) out.push('Name zu lang (höchstens 80 Zeichen)');
   if (e.items.length === 0) out.push('Mindestens eine Übung');
   if (e.items.length > 40) out.push('Höchstens 40 Übungen');
-  const roundsFormat = w.format === 'flow' || w.format === 'circuit';
+  const roundsFormat = w.format === 'flow' || w.format === 'circuit' || w.format === 'emom';
   if (roundsFormat && (e.rounds === null || !Number.isInteger(e.rounds) || !inRange(e.rounds, LIMITS.rounds))) out.push('Runden: 1 bis 20');
   if (!inRange(e.rest_between_rounds_s, LIMITS.round_rest_s)) out.push('Rundenpause: 0 bis 15 Minuten');
   e.items.forEach((it, i) => {
@@ -47,6 +47,10 @@ export function validateEdit(e: WorkoutEdit, w: Pick<Workout, 'format' | 'runs_o
     if (!inRange(it.rest_s, LIMITS.rest_s)) out.push(`${n}: Pause 0 bis 15 Minuten`);
     if (it.reps === null && it.duration_s === null && it.distance_m === null && !it.label?.trim() && it.exercise_id !== null && w.format !== 'strength') {
       out.push(`${n}: Wiederholungen, Dauer oder Strecke angeben`);
+    }
+    if (w.format === 'emom') {
+      if (it.reps === null && it.distance_m === null) out.push(`${n}: Wiederholungen angeben (EMOM)`);
+      if (it.duration_s !== null && (it.duration_s < 10 || it.duration_s > 600)) out.push(`${n}: Intervall 10 s bis 10 Minuten`);
     }
     if (it.note && it.note.length > 160) out.push(`${n}: Notiz zu lang (höchstens 160 Zeichen)`);
   });

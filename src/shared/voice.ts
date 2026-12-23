@@ -84,9 +84,12 @@ export function currentPhase(format: Format, rounds: number, p: ProgressLike, st
     const endMs = s.durationS ? p.stepStartMs + s.durationS * 1000 : null;
     return { key: `station:${p.index}:${p.stepStartMs}`, startMs: p.stepStartMs, endMs, announce: speakStep(s), endWord: endMs ? 'Zeit' : undefined };
   }
-  // Geführt: Schritt auf Zeit läuft automatisch weiter; pausiert = kein Countdown
+  // Geführt/EMOM: Schritt auf Zeit läuft automatisch weiter; pausiert = kein Countdown
   const key = `guided:${p.index}:${entryCount}`;
-  const announce = s.rest
+  const announce = s.emom
+    ? [s.position === steps[0]?.position && rounds > 1 ? roundWord(s.round, rounds) : '', speakName(s.name),
+        s.reps ? (s.reps === 1 ? '1 Wiederholung' : `${s.reps} Wiederholungen`) : s.distanceM ? `${s.distanceM} Meter` : ''].filter(Boolean).join('. ')
+    : s.rest
     ? ['Pause', s.durationS ? speakDuration(s.durationS) : '', steps[p.index + 1] ? `Danach: ${speakStep(steps[p.index + 1])}` : ''].filter(Boolean).join('. ')
     : speakStep(s);
   if (s.durationS === null || p.runningSince === null) return { key, startMs: p.runningSince, endMs: null, announce };

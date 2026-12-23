@@ -296,7 +296,7 @@ export function updateWorkoutContent(db: Db, id: number, e: WorkoutEdit, now = n
   e.items.forEach((it, i) => { if (it.exercise_id !== null && !exIds.has(it.exercise_id)) errors.push(`Übung ${i + 1}: unbekannte Übung`); });
   if (errors.length) return { ok: false, errors };
   const items = e.items.map((it, i) => ({ ...it, id: 0, position: i + 1, label: it.label?.trim() || null, note: it.note?.trim() || null, block: it.block || 'A' }));
-  const roundsFormat = w.format === 'flow' || w.format === 'circuit';
+  const roundsFormat = w.format === 'flow' || w.format === 'circuit' || w.format === 'emom';
   const rounds = roundsFormat ? e.rounds : w.rounds;
   const est = estimateMinutes({ format: w.format, rounds, rest_between_rounds_s: e.rest_between_rounds_s, items });
   db.exec('BEGIN');

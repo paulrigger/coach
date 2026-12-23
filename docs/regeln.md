@@ -69,6 +69,10 @@ Nur Einheiten, die es in SmartRow exakt als Preset gibt oder die als einfache Ze
 
 ## Begriffe im Ablauf (`src/shared/structure.ts`)
 
+- **EMOM:** jede Minute (bzw. jedes Intervall) startet die nächste Übung; Wiederholungen darin, der Rest ist Pause. Läuft nach Uhr weiter,
+  „weiter“ per Sprache wirkt hier nicht. Dauer = Runden × Intervalle.
+
+
 - **Runde:** alle Übungen einmal nacheinander (Flow, Zirkel). **Pause nach jeder Runde**, nicht nach der letzten.
 - **Satz:** dieselbe Übung mehrmals (Kraft, Intervalle, geführt). Kraft: Pause nach jedem Satz. Geführt: Pause zwischen den Sätzen.
 - Jede Zeile hat die Form „3 Sätze × 8 Wdh. · Pause 1 min 30 s nach jedem Satz · Zone 4 · Hinweis“.

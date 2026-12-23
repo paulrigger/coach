@@ -29,6 +29,12 @@ export function structureLine(w: W): string {
     return [plural(r, 'Runde', 'Runden'), `${what} direkt hintereinander`, pause].filter(Boolean).join(' · ');
   }
   if (w.format === 'strength') return 'Übung für Übung: alle Sätze einer Übung, dann die nächste';
+  if (w.format === 'emom') {
+    const per = w.items.reduce((a, it) => a + (it.duration_s ?? 60), 0);
+    const iv = [...new Set(w.items.map((it) => it.duration_s ?? 60))];
+    const every = iv.length === 1 ? (iv[0] === 60 ? 'Jede Minute' : `Alle ${fmtDuration(iv[0])}`) : 'Je Intervall';
+    return [`EMOM · ${every} eine Übung, Rest des Intervalls ist Pause`, `${plural(w.rounds ?? 1, 'Runde', 'Runden')} à ${fmtDuration(per)}`].join(' · ');
+  }
   const multi = w.items.some((it) => (it.sets ?? 1) > 1);
   if (multi && w.items.length === 1) return 'Intervalle: Satz, Pause, nächster Satz';
   return multi ? 'Schritt für Schritt: alle Sätze einer Übung, dann die nächste' : 'Schritt für Schritt';
@@ -37,6 +43,10 @@ export function structureLine(w: W): string {
 /** Zeile je Übung im Ablauf: Sätze × Vorgabe · Pause · Zone · Hinweis. */
 export function itemLine(w: Pick<W, 'format' | 'runs_on'>, it: I): string {
   if (w.runs_on === 'garmin' || w.runs_on === 'free') return it.note ?? '';
+  if (w.format === 'emom') {
+    const reps = it.reps ? `${it.reps} Wdh.` : it.distance_m ? `${it.distance_m} m` : '';
+    return [reps && `${reps} in ${fmtDuration(it.duration_s ?? 60)}`, it.note].filter(Boolean).join(' · ');
+  }
   const target = targetOf(it);
   const sets = it.sets ?? 1;
   const parts: string[] = [];
@@ -69,6 +79,7 @@ export function roundPauseLine(w: Pick<W, 'format' | 'rounds' | 'rest_between_ro
 export function structureShort(w: W): string {
   if (w.runs_on === 'garmin' || w.runs_on === 'free' || w.items.length === 0) return '';
   if (w.format === 'flow' || w.format === 'circuit') return plural(w.rounds ?? 1, 'Runde', 'Runden');
+  if (w.format === 'emom') return `EMOM · ${plural(w.rounds ?? 1, 'Runde', 'Runden')}`;
   const sets = [...new Set(w.items.map((it) => it.sets ?? 1))];
   if (w.items.length === 1) return sets[0] > 1 ? `${sets[0]} Sätze` : '';
   const ex = w.format === 'guided' ? plural(w.items.length, 'Schritt', 'Schritte') : plural(w.items.length, 'Übung', 'Übungen');
@@ -84,6 +95,7 @@ export function estimateSeconds(w: Pick<Workout, 'format' | 'rounds' | 'rest_bet
     const work = it.duration_s ?? (it.distance_m ? it.distance_m * 0.24 : (it.reps ?? 0) * 3);
     return work * sides + 10;
   };
+  if (w.format === 'emom') return (w.rounds ?? 1) * w.items.reduce((a, it) => a + (it.duration_s ?? 60), 0);
   if (w.format === 'flow' || w.format === 'circuit') {
     const r = w.rounds ?? 1;
     return r * w.items.reduce((a, it) => a + one(it), 0) + (r - 1) * (w.rest_between_rounds_s ?? 0);

@@ -178,6 +178,19 @@ try {
   p.on('dialog', (d) => d.accept());
   await p.goto(URL);
   await p.getByText('01 / EMPFEHLUNG').waitFor();
+  // EMOM: Detail und laufendes Training
+  await tab(p, 'WORKOUTS');
+  await p.locator('.wrow-main').filter({ hasText: 'Rücken EMOM' }).click();
+  await p.getByRole('button', { name: /TRAINING STARTEN/ }).waitFor();
+  await shot(p, 'workout-detail-emom');
+  await p.getByRole('button', { name: /TRAINING STARTEN/ }).click();
+  await p.locator('.emom-clock').waitFor();
+  await sleep(1500);
+  await p.locator('.watch-hint .link').click();
+  await shot(p, 'training-emom', { clip: { x: 0, y: 0, width: 390, height: 700 } });
+  await p.getByRole('button', { name: 'VERWERFEN' }).click();
+  await p.getByRole('button', { name: '← ZURÜCK' }).click().catch(() => {});
+
   // Training King Leonidas: Uhr-Hinweis, Anpassen im Training, Beenden → Heute „erledigt“ (ohne Uhr), weitere Vorschläge aufgeklappt
   await tab(p, 'WORKOUTS');
   await p.locator('.wrow-main').filter({ hasText: 'King Leonidas' }).click();

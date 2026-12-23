@@ -78,7 +78,7 @@ export interface TransferResult {
 }
 
 const CATEGORIES: Category[] = ['cardio', 'rowing', 'strength', 'kettlebell', 'hyrox', 'bodyweight', 'mobility'];
-const FORMATS: Format[] = ['strength', 'flow', 'circuit', 'guided'];
+const FORMATS: Format[] = ['strength', 'flow', 'circuit', 'guided', 'emom'];
 const LOCATIONS: WorkoutLocation[] = ['gym', 'home', 'away', 'any'];
 const INTENSITIES: Intensity[] = ['easy', 'moderate', 'hard'];
 const RUNS_ON: RunsOn[] = ['garmin', 'smartrow', 'mywhoosh', 'free'];

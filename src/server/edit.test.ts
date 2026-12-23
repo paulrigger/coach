@@ -96,3 +96,17 @@ test('a finished session invalidates the cached suggestions of the day', () => {
   assert.ok(after.cards.every((c) => c.id !== w.id));
   done();
 });
+
+test('emom-ruecken-v1: Rücken EMOM aktiv, 20 min, neue Übungen angelegt, einmalig', () => {
+  const { db, done } = fresh();
+  const w = loadBootstrap(db).workouts.filter((x) => x.name === 'Rücken EMOM');
+  assert.equal(w.length, 1);
+  assert.equal(w[0].format, 'emom');
+  assert.equal(w[0].status, 'active');
+  assert.equal(w[0].est_minutes, 20);
+  assert.equal(w[0].rounds, 5);
+  const ex = new Map(loadBootstrap(db).exercises.map((e) => [e.id, e.name]));
+  assert.deepEqual(w[0].items.map((i) => ex.get(i.exercise_id!)), ['Gorilla Rows', 'Pullover im Knien', 'Swings', 'Halos (abwechselnd)']);
+  assert.ok(w[0].equipment_ids.length > 0);
+  done();
+});

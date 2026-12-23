@@ -62,7 +62,8 @@ export function WorkoutEditor({ w, exercises, mode, online, onSave, onCancel }: 
   const [q, setQ] = useState('');
   const names = useMemo(() => new Map(exercises.map((x) => [x.id, x.name])), [exercises]);
   const errors = validateEdit(e, w);
-  const roundsFormat = w.format === 'flow' || w.format === 'circuit';
+  const emom = w.format === 'emom';
+  const roundsFormat = w.format === 'flow' || w.format === 'circuit' || emom;
   const est = estimateMinutes(applyEdit(w, e));
   const session = mode === 'session';
 
@@ -121,7 +122,7 @@ export function WorkoutEditor({ w, exercises, mode, online, onSave, onCancel }: 
 
         <div className="ed-top">
           {roundsFormat && <Stepper label="RUNDEN" value={e.rounds} step={1} min={1} max={20} onChange={(v) => setE({ ...e, rounds: v ?? 1 })} />}
-          {roundsFormat && (
+          {roundsFormat && !emom && (
             <Stepper label="PAUSE NACH JEDER RUNDE" value={e.rest_between_rounds_s ?? 0} step={15} min={0} max={900} fmt={mmss}
               onChange={(v) => setE({ ...e, rest_between_rounds_s: v ? v : null })} />
           )}
@@ -147,6 +148,12 @@ export function WorkoutEditor({ w, exercises, mode, online, onSave, onCancel }: 
                     </span>
                   )}
                 </div>
+                {emom ? (
+                  <div className="ed-grid">
+                    <Stepper label="WDH" value={it.reps} step={1} min={1} max={200} onChange={(v) => patch(i, { reps: v })} />
+                    <Stepper label="INTERVALL" value={it.duration_s ?? 60} step={15} min={15} max={600} fmt={mmss} onChange={(v) => patch(i, { duration_s: v === 60 ? null : v })} />
+                  </div>
+                ) : (<>
                 <div className="ed-kind" role="group" aria-label="Vorgabe">
                   {(['reps', 'time', 'dist'] as const).map((x) => (
                     <button key={x} className={`chip ${k === x ? 'on' : ''}`} aria-pressed={k === x} onClick={() => setKind(i, x)}>
@@ -168,6 +175,7 @@ export function WorkoutEditor({ w, exercises, mode, online, onSave, onCancel }: 
                       onChange={(v) => patch(i, { rest_s: v ? v : null })} />
                   )}
                 </div>
+                </>)}
                 <input className="ed-note mono small" placeholder="Notiz (optional)" value={it.note ?? ''} maxLength={160}
                   onChange={(ev) => patch(i, { note: ev.target.value || null })} aria-label={`Notiz ${name}`} />
               </li>

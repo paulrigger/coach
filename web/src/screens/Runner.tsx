@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Bootstrap, Exercise, Workout } from '../../../src/shared/types.ts';
-import { flatSteps, guidedSteps, roundSteps, targetText, type Step } from '../../../src/shared/format.ts';
+import { emomSteps, flatSteps, guidedSteps, roundSteps, targetText, timedSteps, type Step } from '../../../src/shared/format.ts';
 import { addEntry, discardRec, finishRec, flushSync, lastEntriesFor, saveRec, type SessionRecord, type Progress } from '../lib/sessions.ts';
 import { sessions as store } from '../lib/idb.ts';
 import { audioPrefs, beep, keepAwake, setTrainingAudio, speak, unlockAudio } from '../lib/device.ts';
@@ -26,6 +26,7 @@ const nameMap = (boot: Bootstrap) => new Map(boot.exercises.map((e) => [e.id, e.
 
 function stepsFor(w: Workout, names: Map<number, string>): Step[] {
   if (w.format === 'guided') return guidedSteps(w, names);
+  if (w.format === 'emom') return emomSteps(w, names);
   if (w.format === 'flow' || w.format === 'circuit') return roundSteps(w, names);
   return flatSteps(w, names);
 }
@@ -45,14 +46,15 @@ export function automate(r: SessionRecord, t: number): number {
     p.setRestEndMs = null;
     beeps++;
   }
-  if (r.workout_snapshot.format === 'guided') {
-    const steps = guidedSteps(r.workout_snapshot, new Map());
+  if (r.workout_snapshot.format === 'guided' || r.workout_snapshot.format === 'emom') {
+    const steps = timedSteps(r.workout_snapshot, new Map());
     while (p.index < steps.length && p.runningSince !== null) {
       const s = steps[p.index];
       if (s.durationS === null) break;
       const endAt = p.runningSince + (s.durationS - p.elapsedS) * 1000;
       if (t < endAt) break;
-      addEntry(r, { item_position: s.position, round_or_set: s.set, kind: s.rest ? 'rest' : 'step', reps: null, weight_kg: null, duration_s: s.durationS, at: endAt });
+      // EMOM: Intervall vorbei = Übung gemacht (Vorgabe-Wdh.); Runde als round_or_set
+      addEntry(r, { item_position: s.position, round_or_set: s.emom ? s.round : s.set, kind: s.rest ? 'rest' : 'step', reps: s.emom ? s.reps : null, weight_kg: null, duration_s: s.durationS, at: endAt });
       p.index++;
       p.elapsedS = 0;
       p.runningSince = endAt;
@@ -259,7 +261,7 @@ export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: P
       const s = steps[pr.index];
       if (!s) return;
       const t = Date.now();
-      addEntry(r, { item_position: s.position, round_or_set: s.set, kind: s.rest ? 'rest' : 'step', reps: s.reps, weight_kg: null, duration_s: null, at: t });
+      addEntry(r, { item_position: s.position, round_or_set: s.emom ? s.round : s.set, kind: s.rest ? 'rest' : 'step', reps: s.reps, weight_kg: null, duration_s: null, at: t });
       pr.index += 1;
       pr.elapsedS = 0;
       if (pr.runningSince !== null) pr.runningSince = t;
@@ -435,8 +437,8 @@ export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: P
           <CircuitView w={w} names={names} rec={rec} now={now} onCue={openCue} onDone={actions.stationDone} onUndo={actions.stationUndo}
             onSkipRest={actions.restSkip} onAdjust={actions.restAdjust} />
         )}
-        {w.format === 'guided' && (
-          <GuidedView steps={steps} rec={rec} now={now} onCue={openCue} onDone={actions.guidedDone} onSkip={actions.guidedSkip}
+        {(w.format === 'guided' || w.format === 'emom') && (
+          <GuidedView emom={w.format === 'emom'} rounds={w.rounds ?? 1} steps={steps} rec={rec} now={now} onCue={openCue} onDone={actions.guidedDone} onSkip={actions.guidedSkip}
             onBack={actions.guidedBack} onPause={actions.guidedPause} />
         )}
         {w.format === 'strength' && (
@@ -575,7 +577,8 @@ function CircuitView({ w, names, rec, now, onCue, onDone, onUndo, onSkipRest, on
   );
 }
 
-function GuidedView({ steps, rec, now, onCue, onDone, onSkip, onBack, onPause }: any) {
+function GuidedView({ steps, rec, now, onCue, onDone, onSkip, onBack, onPause, emom, rounds }: any) {
+  if (emom) return <EmomView steps={steps} rec={rec} now={now} onCue={onCue} onSkip={onSkip} onBack={onBack} onPause={onPause} rounds={rounds} />;
   const p: Progress = rec.progress;
   const s: Step | undefined = steps[p.index];
   const next: Step | undefined = steps[p.index + 1];
@@ -610,6 +613,40 @@ function GuidedView({ steps, rec, now, onCue, onDone, onSkip, onBack, onPause }:
         <button className="btn btn-ghost" onClick={onSkip}>ÜBERSPRINGEN</button>
       </div>
       {next && <div className="next-line mono small">NÄCHSTER SCHRITT: {next.name}{next.durationS ? ` · ${targetText(next)}` : next.reps ? ` · ${next.reps}` : ''}</div>}
+    </div>
+  );
+}
+
+/** EMOM: Uhr des Intervalls groß, Vorgabe-Wdh., Rest des Intervalls ist Pause; läuft nach Uhr weiter. */
+function EmomView({ steps, rec, now, onCue, onSkip, onBack, onPause, rounds }: any) {
+  const p: Progress = rec.progress;
+  const s: Step | undefined = steps[p.index];
+  const next: Step | undefined = steps[p.index + 1];
+  const paused = p.runningSince === null;
+  if (!s) return <div className="guided"><p className="mono label">ALLE RUNDEN FERTIG</p></div>;
+  const elapsed = p.elapsedS + (paused ? 0 : (now - p.runningSince!) / 1000);
+  const remaining = Math.max(0, (s.durationS ?? 60) - elapsed);
+  const perRound = steps.length / rounds;
+  const inRound = (p.index % perRound) + 1;
+  const total = (steps as Step[]).reduce((a, x) => a + (x.durationS ?? 60), 0);
+  const done = (steps as Step[]).slice(0, p.index).reduce((a, x) => a + (x.durationS ?? 60), 0) + elapsed;
+  const pct = Math.min(1, elapsed / (s.durationS ?? 60));
+  return (
+    <div className="guided emom">
+      <div className="mono dim small">RUNDE {s.round}/{rounds} · ÜBUNG {inRound}/{perRound} · GESAMT {clock(Math.floor(done))} / {clock(total)}{paused ? ' · PAUSIERT' : ''}</div>
+      <button className="guided-name display" onClick={() => onCue(s.position)}>{s.name}</button>
+      <div className="emom-target display">{s.reps ? `${s.reps} WDH` : s.distanceM ? `${s.distanceM} M` : ''}</div>
+      <div className="emom-clock">
+        <div className="mono guided-time">{clock(Math.ceil(remaining))}</div>
+        <div className="emom-bar" aria-hidden="true"><span style={{ width: `${pct * 100}%` }} /></div>
+        <div className="mono small dim">FERTIG? REST DER MINUTE IST PAUSE</div>
+      </div>
+      <button className="btn btn-ghost" onClick={onPause}>{paused ? 'WEITER' : 'PAUSE'}</button>
+      <div className="row-gap">
+        <button className="btn btn-ghost" onClick={onBack} disabled={p.index === 0}>ZURÜCK</button>
+        <button className="btn btn-ghost" onClick={onSkip}>ÜBERSPRINGEN</button>
+      </div>
+      {next && <div className="next-line mono small">DANACH: {next.name}{next.reps ? ` · ${next.reps} WDH` : ''}{next.round !== s.round ? ` · RUNDE ${next.round}` : ''}</div>}
     </div>
   );
 }
