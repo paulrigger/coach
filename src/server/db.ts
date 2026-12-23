@@ -18,6 +18,7 @@ export function openDb(path: string): Db {
   ridesV1(db);
   structureV1(db);
   contentV1(db);
+  leonidasRestV1(db);
   // Tageslicht-Puffer für den Garmin-Lauf: mindestens 60 min (Garmin kann länger vorschlagen). Idempotent, läuft bei jedem Start.
   db.prepare("UPDATE workouts SET est_minutes = 60 WHERE name = 'Laufen' AND runs_on = 'garmin' AND source = 'seed' AND est_minutes < 60").run();
   return db;
@@ -455,5 +456,28 @@ function insertWorkouts(db: Db, list: WorkoutSeed[], exId: Map<string, number>, 
       insI.run(wid, i + 1, 'A', ex ?? null, it.label ?? null, it.sets ?? null, it.reps ?? null, it.duration_s ?? null,
         it.distance_m ?? null, it.zone ?? null, it.rest_s ?? null, it.note ?? null);
     });
+  }
+}
+
+/** King Leonidas: Pause zwischen den Runden 2:30 → 2:00 (Pauls Wunsch, 23.12.2026). Einmal (Marke leonidas-rest-v1);
+ *  nur wenn noch 150 s eingetragen sind, damit eine spätere eigene Änderung nicht überschrieben wird. Minuten neu berechnet. */
+function leonidasRestV1(db: Db) {
+  const KEY = 'leonidas-rest-v1';
+  db.exec('CREATE TABLE IF NOT EXISTS seed_marks (key TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+  if (db.prepare('SELECT 1 FROM seed_marks WHERE key = ?').get(KEY)) return;
+  db.exec('BEGIN');
+  try {
+    const ws = db.prepare("SELECT id, format, rounds, rest_between_rounds_s FROM workouts WHERE name = 'King Leonidas' AND rest_between_rounds_s = 150").all() as any[];
+    const items = db.prepare('SELECT sets, reps, duration_s, distance_m, rest_s, note FROM workout_items WHERE workout_id = ?');
+    for (const w of ws) {
+      const its = items.all(w.id) as any[];
+      const est = its.length ? estimateMinutes({ ...w, rest_between_rounds_s: 120, items: its }) : null;
+      db.prepare('UPDATE workouts SET rest_between_rounds_s = 120, est_minutes = COALESCE(?, est_minutes) WHERE id = ?').run(est, w.id);
+    }
+    db.prepare('INSERT INTO seed_marks (key, applied_at) VALUES (?, ?)').run(KEY, new Date().toISOString());
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
   }
 }

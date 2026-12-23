@@ -86,7 +86,7 @@ export interface WorkoutSeed {
 
 const BASE_WORKOUTS: WorkoutSeed[] = [
   {
-    name: 'King Leonidas', category: 'kettlebell', format: 'flow', location: 'home', intensity: 'hard', est: 35, rounds: 5, rest: 150, status: 'active',
+    name: 'King Leonidas', category: 'kettlebell', format: 'flow', location: 'home', intensity: 'hard', est: 35, rounds: 5, rest: 120, status: 'active',
     items: [
       { ex: 'Rows', reps: 5 }, { ex: 'Cleans', reps: 5 }, { ex: 'Swings', reps: 5 }, { ex: 'Goblet Squats', reps: 5 },
       { ex: 'Biceps Curls', reps: 5 }, { ex: 'Triceps Extensions', reps: 5 }, { ex: 'Pullover', reps: 5 },

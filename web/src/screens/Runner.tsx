@@ -100,7 +100,8 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
     if (!ph) return;
     for (const c of dueCues(cuesFor(ph), fired.current, now)) {
       fired.current.add(c.id);
-      speak(c.text, c.kind === 'count');
+      if (c.kind === 'beep') beep(1, 'tick');
+      else speak(c.text, c.kind === 'ten');
     }
   }, [now, rec, names]);
 

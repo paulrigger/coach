@@ -138,7 +138,8 @@ export function speak(text: string, interrupt = false) {
   say(u);
 }
 
-export function beep(times = 1) {
+/** Signalton. 'tick' = kurzer, tieferer Countdown-Piep (3-2-1); 'end' = Ende von Pause/Schritt. */
+export function beep(times = 1, kind: 'tick' | 'end' = 'end') {
   if (!ctx || !audioPrefs.sound || audioPrefs.muted) return;
   holdAudio();
   if (ctx.state === 'suspended') void ctx.resume();
@@ -147,12 +148,12 @@ export function beep(times = 1) {
     const t = ctx.currentTime + i * 0.3;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
-    o.frequency.value = 880;
+    o.frequency.value = kind === 'tick' ? 660 : 880;
     g.gain.value = 0.25;
     o.connect(g);
     g.connect(ctx.destination);
     o.start(t);
-    o.stop(t + 0.22);
+    o.stop(t + (kind === 'tick' ? 0.12 : 0.22));
   }
   releaseSoon(times * 300 + 300);
 }

@@ -383,3 +383,28 @@ test('delete: workout disappears everywhere, history and late syncs keep working
   const again = await app.inject({ method: 'POST', url: '/api/import/preview', headers: hdr, payload: { payload: { workouts: payload.workouts } } });
   assert.equal(again.json().ok, true);
 });
+
+test('leonidas-rest-v1: King Leonidas pause 150 s becomes 120 s once, minutes follow, own changes stay', async () => {
+  const { estimateMinutes } = await import('../shared/structure.ts');
+  const d2 = mkdtempSync(join(tmpdir(), 'coach-leo-'));
+  const path = join(d2, 'c.db');
+  let db2 = openDb(path);
+  const get = () => db2.prepare("SELECT id, rest_between_rounds_s AS r, est_minutes AS est FROM workouts WHERE name = 'King Leonidas'").get() as any;
+  assert.equal(get().r, 120);
+  // Stand auf dem Pi vorher: 150 s, Marke fehlt
+  db2.prepare("UPDATE workouts SET rest_between_rounds_s = 150 WHERE name = 'King Leonidas'").run();
+  db2.exec("DELETE FROM seed_marks WHERE key = 'leonidas-rest-v1'");
+  db2.close();
+  db2 = openDb(path);
+  const w = get();
+  assert.equal(w.r, 120);
+  const its = db2.prepare('SELECT sets, reps, duration_s, distance_m, rest_s, note FROM workout_items WHERE workout_id = ?').all(w.id) as any[];
+  assert.equal(w.est, estimateMinutes({ format: 'flow', rounds: 5, rest_between_rounds_s: 120, items: its }));
+  // eigene spätere Änderung bleibt
+  db2.prepare("UPDATE workouts SET rest_between_rounds_s = 90 WHERE name = 'King Leonidas'").run();
+  db2.close();
+  db2 = openDb(path);
+  assert.equal(get().r, 90);
+  db2.close();
+  rmSync(d2, { recursive: true, force: true });
+});

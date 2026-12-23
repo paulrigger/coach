@@ -116,12 +116,12 @@ function AudioSection() {
       <div className="mono label">TON IM TRAINING</div>
       <div className="erow">
         <span className="erow-name"><span className="display">Ansagen</span>
-          <span className="mono small dim">NÄCHSTE ÜBUNG · HALBZEIT · DREI, ZWEI, EINS</span></span>
+          <span className="mono small dim">NÄCHSTE ÜBUNG · AB 2 MIN: HALBZEIT, NOCH 10 SEKUNDEN</span></span>
         <button className={`btn btn-small ${voice ? 'btn-paper' : ''}`} aria-pressed={voice} onClick={() => toggle('voice', !voice)}>{voice ? 'AN' : 'AUS'}</button>
       </div>
       <div className="erow">
         <span className="erow-name"><span className="display">Signalton</span>
-          <span className="mono small dim">AM ENDE VON PAUSE UND SCHRITT</span></span>
+          <span className="mono small dim">PIEP 3-2-1 UND AM ENDE VON PAUSE UND SCHRITT</span></span>
         <button className={`btn btn-small ${sound ? 'btn-paper' : ''}`} aria-pressed={sound} onClick={() => toggle('sound', !sound)}>{sound ? 'AN' : 'AUS'}</button>
       </div>
       <div className="erow">

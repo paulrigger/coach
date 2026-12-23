@@ -75,7 +75,7 @@ Nur Einheiten, die es in SmartRow exakt als Preset gibt oder die als einfache Ze
 ## Ansagen im Training (`src/shared/voice.ts`)
 
 - Die laufende Zeitphase (Pause, Satzpause, geführter Schritt, Station, Flow-Runde) erzeugt geplante Ansagen.
-- Zu Beginn „Pause, 1 Minute 30. Danach: …“, „Runde 3 von 5“, „Letzte Runde“, „Halbzeit“ ab 2 min, „drei, zwei, eins“ vor jedem Ende auf Zeit.
+- Zu Beginn „Pause, 1 Minute 30. Danach: …“, „Runde 3 von 5“, „Letzte Runde“, ab 2 min „Halbzeit“ und „Noch 10 Sekunden“, vor jedem Ende auf Zeit drei kurze Pieptöne (3-2-1) statt gesprochener Zahlen.
 - Veraltetes wird nicht nachgeholt: Zahlen nach 0,9 s, Ansagen nach 4 s verworfen.
 - Der Stumm-Knopf im Training schaltet Ansagen und Signalton gemeinsam ab. Die Einstellungen bleiben unverändert.
 - Audio: Coach hält die Audio-Session **nur während einer Ansage oder eines Signaltons**, danach `ambient` und AudioContext angehalten, damit Spotify weiterspielt.

@@ -7,7 +7,7 @@ Regeln für Workouts zuhause: keine Burpees, keine Sprünge, kein Laufen.
 
 | Kategorie | Workout | Format | Ort | Intensität | Min | Geräte | Status |
 |---|---|---|---|---|---|---|---|
-| Kettlebell | King Leonidas | Flow, 5 Runden, 150 s Pause | zuhause | hart | 35 | Kettlebells | **aktiv** |
+| Kettlebell | King Leonidas | Flow, 5 Runden, 120 s Pause | zuhause | hart | 35 | Kettlebells | **aktiv** |
 | Kettlebell | KB Basis | Flow, 3 Runden, 90 s Pause | zuhause | moderat | 25 | Kettlebells | Entwurf |
 | Kettlebell | KB Halos und Carry | Flow, 3 Runden, 60 s Pause | zuhause | locker | 20 | Kettlebells | Entwurf |
 | Hyrox | Hyrox zuhause | Zirkel, 4 Runden, 120 s Pause (ohne Laufen und Burpees) | zuhause | hart | 40 | WaterRower, Kettlebells, Turnringe | Entwurf |

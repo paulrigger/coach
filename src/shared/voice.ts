@@ -20,7 +20,7 @@ export interface Phase {
   key: string;
   /** Beginn (ms) – Zeitpunkt der Ansage und Bezug für „Halbzeit“. null = unbekannt. */
   startMs: number | null;
-  /** Ende (ms) – Bezug für „drei, zwei, eins“. null = offen (Wiederholungen, pausiert). */
+  /** Ende (ms) – Bezug für „noch 10 Sekunden“ und den Countdown-Piep. null = offen (Wiederholungen, pausiert). */
   endMs: number | null;
   /** Ansage zu Beginn, leer = keine. */
   announce: string;
@@ -28,7 +28,8 @@ export interface Phase {
   endWord?: string;
 }
 
-export interface Cue { id: string; atMs: number; text: string; kind: 'announce' | 'half' | 'count' | 'end' }
+/** kind 'beep': kurzer Piepton statt Sprache (Countdown 3-2-1); text ist dann nur „Piep“ (Tests, Protokoll). */
+export interface Cue { id: string; atMs: number; text: string; kind: 'announce' | 'half' | 'ten' | 'beep' | 'end' }
 
 /** Name für die Sprache: Klammern weg („Rudern (WaterRower)“ → „Rudern“). */
 export const speakName = (name: string) => name.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
@@ -93,25 +94,29 @@ export function currentPhase(format: Format, rounds: number, p: ProgressLike, st
   return { key, startMs, endMs: startMs + s.durationS * 1000, announce };
 }
 
-/** Geplante Ansagen einer Phase. „Halbzeit“ ab 2 Minuten, „drei, zwei, eins“ ab 6 Sekunden Dauer. */
+/** Geplante Ansagen einer Phase.
+ *  Ab 2 Minuten Dauer: „Halbzeit“ und 10 Sekunden vor Ende „Noch 10 Sekunden“.
+ *  Ab 6 Sekunden (oder unbekannter Dauer): 3-2-1 als Piep, nicht gesprochen. */
+export const LONG_MS = 120_000;
 export function cuesFor(ph: Phase): Cue[] {
   const out: Cue[] = [];
   if (ph.announce && ph.startMs !== null) out.push({ id: `${ph.key}:a`, atMs: ph.startMs, text: ph.announce, kind: 'announce' });
   if (ph.endMs === null) return out;
   const dur = ph.startMs !== null ? ph.endMs - ph.startMs : null;
-  if (dur !== null && dur >= 120_000) out.push({ id: `${ph.key}:h`, atMs: ph.startMs! + dur / 2, text: 'Halbzeit', kind: 'half' });
+  if (dur !== null && dur >= LONG_MS) {
+    out.push({ id: `${ph.key}:h`, atMs: ph.startMs! + dur / 2, text: 'Halbzeit', kind: 'half' });
+    out.push({ id: `${ph.key}:10`, atMs: ph.endMs - 10_000, text: 'Noch 10 Sekunden', kind: 'ten' });
+  }
   if (dur === null || dur >= 6000) {
-    out.push({ id: `${ph.key}:3`, atMs: ph.endMs - 3000, text: 'drei', kind: 'count' });
-    out.push({ id: `${ph.key}:2`, atMs: ph.endMs - 2000, text: 'zwei', kind: 'count' });
-    out.push({ id: `${ph.key}:1`, atMs: ph.endMs - 1000, text: 'eins', kind: 'count' });
+    for (const n of [3, 2, 1]) out.push({ id: `${ph.key}:${n}`, atMs: ph.endMs - n * 1000, text: 'Piep', kind: 'beep' });
   }
   if (ph.endWord) out.push({ id: `${ph.key}:e`, atMs: ph.endMs, text: ph.endWord, kind: 'end' });
   return out;
 }
 
-/** Fällige, noch nicht gesagte Ansagen. Veraltete (z. B. nach Standby) werden übersprungen: Zahlen nach 0,9 s, Rest nach 4 s. */
+/** Fällige, noch nicht gesagte Ansagen. Veraltete (z. B. nach Standby) werden übersprungen: Piep nach 0,9 s, Rest nach 4 s. */
 export function dueCues(cues: Cue[], fired: Set<string>, now: number): Cue[] {
-  return cues.filter((c) => !fired.has(c.id) && now >= c.atMs && now - c.atMs < (c.kind === 'count' ? 900 : 4000));
+  return cues.filter((c) => !fired.has(c.id) && now >= c.atMs && now - c.atMs < (c.kind === 'beep' ? 900 : 4000));
 }
 
 /** Sprachbefehl „weiter“ erkennen: weiter, next, nächste (Übung), geschafft, fertig. Groß/klein und Satzzeichen egal. */
