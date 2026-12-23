@@ -11,6 +11,7 @@ import { FinishPanel } from './FinishPanel.tsx';
 import { WorkoutEditor } from './WorkoutEditor.tsx';
 import { applyEdit, isEditable, type WorkoutEdit } from '../../../src/shared/edit.ts';
 import { api } from '../lib/api.ts';
+import { listenForNext, recognitionCtor, voiceInputPref, type ListenState } from '../lib/listen.ts';
 
 interface Props {
   uuid: string;
@@ -72,6 +73,12 @@ export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: P
   const [finishOpen, setFinishOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [watchHintOff, setWatchHintOff] = useState(false);
+  // Spracheingabe: „weiter“ / „nächste Übung“ / „geschafft“ statt Tippen (src/web/lib/listen.ts)
+  const [voiceOn, setVoiceOn] = useState(() => voiceInputPref.on && !!recognitionCtor());
+  const [listenState, setListenState] = useState<ListenState>('off');
+  const [heard, setHeard] = useState<{ text: string; ok: boolean } | null>(null);
+  const voiceAction = useRef<() => boolean>(() => false);
+  const toggleVoice = () => { const on = !voiceOn; voiceInputPref.set(on); setVoiceOn(on); if (on) unlockAudio(); };
   const [lastEntries, setLastEntries] = useState<Awaited<ReturnType<typeof lastEntriesFor>>>([]);
   const names = useMemo(() => nameMap(boot), [boot]);
 
@@ -105,6 +112,21 @@ export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: P
     sessionStorage.setItem(key, '1');
     speak('Training startet. Garmin gestartet?');
   }, [rec?.uuid]);
+
+  // Spracheingabe: läuft, solange sie an ist und weder Abschluss noch Anpassen offen ist.
+  const listening = voiceOn && !!rec && rec.finished_at === null && !finishOpen && !editOpen;
+  useEffect(() => {
+    if (!listening) return;
+    let flash: ReturnType<typeof setTimeout> | undefined;
+    const stop = listenForNext((text) => {
+      const ok = voiceAction.current();
+      if (ok) beep(1, 'tick');
+      setHeard({ text, ok });
+      clearTimeout(flash);
+      flash = setTimeout(() => setHeard(null), 1800);
+    }, setListenState);
+    return () => { clearTimeout(flash); stop(); };
+  }, [listening]);
 
   // Sprachansagen: laufende Zeitphase bestimmen, fällige Ansagen genau einmal sprechen (src/shared/voice.ts).
   const fired = useRef(new Set<string>());
@@ -320,6 +342,34 @@ export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: P
     },
   };
 
+  /** „Weiter“ per Sprache: dasselbe wie der Fertig-Knopf des aktuellen Schritts; in einer Pause überspringen.
+   *  Nicht bei Schritten auf Zeit (laufen von selbst) und nicht im Kraftformat (Sätze mit Gewicht/Wdh abhaken). */
+  voiceAction.current = () => {
+    const r = recRef.current;
+    if (!r || r.finished_at !== null) return false;
+    const wo = r.workout_snapshot;
+    const pr = r.progress;
+    if (wo.format === 'flow') {
+      if (pr.restEndMs !== null) { actions.restSkip(); return true; }
+      if (r.entries.filter((e) => e.kind === 'round').length >= (wo.rounds ?? 1)) return false;
+      actions.flowRoundDone();
+      return true;
+    }
+    if (wo.format === 'circuit') {
+      if (pr.restEndMs !== null) { actions.restSkip(); return true; }
+      if (pr.index >= roundSteps(wo, names).length) return false;
+      actions.stationDone();
+      return true;
+    }
+    if (wo.format === 'guided') {
+      const st = stepsFor(wo, names)[pr.index];
+      if (!st || (st.durationS !== null && !st.rest)) return false;
+      actions.guidedDone();
+      return true;
+    }
+    return false;
+  };
+
   const done =
     w.format === 'flow' ? rec.entries.filter((e) => e.kind === 'round').length >= (w.rounds ?? 1)
     : w.format === 'strength' ? false
@@ -331,6 +381,16 @@ export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: P
         <button className="link mono" onClick={onExit} aria-label="Zurück">← ZURÜCK</button>
         <span className="run-head-right">
           <span className="mono dim">{clock(elapsed)}</span>
+          {recognitionCtor() && (
+            <button className={`mute-btn mic-btn ${voiceOn ? 'on' : ''} ${listenState === 'listening' && voiceOn ? 'live' : ''}`} onClick={toggleVoice}
+              aria-pressed={voiceOn} aria-label={voiceOn ? 'Spracheingabe aus' : 'Spracheingabe an'} title="Spracheingabe „weiter“">
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="square">
+                <rect x="9" y="3" width="6" height="11" />
+                <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" />
+                {!voiceOn && <path d="M4 4l16 16" />}
+              </svg>
+            </button>
+          )}
           {isEditable(w) && <button className="link mono small adjust-btn" onClick={() => setEditOpen(true)}>ANPASSEN</button>}
           <button className={`mute-btn ${muted ? 'on' : ''}`} onClick={toggleMute} aria-pressed={muted}
             aria-label={muted ? 'Ton an' : 'Stumm'} title={muted ? 'Ton an' : 'Stumm'}>
@@ -352,6 +412,15 @@ export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: P
         <div className="watch-hint mono small" role="status">
           <span><b>UHR GESTARTET?</b> Ohne Garmin-Aufzeichnung zählt die Belastung dort nicht. Coach zählt das Training trotzdem.</span>
           <button className="link mono" onClick={() => setWatchHintOff(true)} aria-label="Hinweis schließen">✕</button>
+        </div>
+      )}
+
+      {voiceOn && (
+        <div className={`voice-line mono small ${heard ? (heard.ok ? 'hit' : 'miss') : ''}`} role="status" aria-live="polite">
+          {heard ? (heard.ok ? `ERKANNT: WEITER · „${heard.text}“` : `„${heard.text}“ · HIER NUR PER TIPP`)
+            : listenState === 'denied' ? 'MIKROFON NICHT ERLAUBT · IN DEN IPHONE-EINSTELLUNGEN FREIGEBEN'
+            : listenState === 'listening' ? 'HÖRT ZU · „WEITER“, „NÄCHSTE ÜBUNG“, „GESCHAFFT“'
+            : 'MIKROFON STARTET …'}
         </div>
       )}
 

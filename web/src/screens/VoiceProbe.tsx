@@ -1,5 +1,5 @@
 // Probe Spracheingabe (Einstellungen): klappt „weiter“ per Sprache auf diesem iPhone, als Homescreen-App, mit/ohne Ansage davor?
-// Nur ein Test, im Training wird noch nichts erkannt. Protokoll zum Kopieren, damit Fehler nachvollziehbar sind.
+// Test für die Spracheingabe im Training (Mikrofon-Knopf oben im Training). Protokoll zum Kopieren, damit Fehler nachvollziehbar sind.
 import { useRef, useState } from 'react';
 import { matchNext } from '../../../src/shared/voice.ts';
 import { unlockAudio } from '../lib/device.ts';
@@ -85,8 +85,8 @@ export function VoiceProbe() {
   return (
     <section className="stack pad settings-block">
       <div className="mono label">PROBE · SPRACHEINGABE</div>
-      <p className="mono small dim">Test, ob „weiter“, „nächste Übung“ oder „geschafft“ auf diesem iPhone ankommt. Am besten einmal mit und einmal ohne Spotify.
-        Im Training wird noch nichts erkannt.</p>
+      <p className="mono small dim">Test, ob „weiter“, „nächste Übung“ oder „geschafft“ auf diesem iPhone ankommt. Im Training schaltet der Mikrofon-Knopf oben die Spracheingabe ein: „weiter“ hakt die Runde, Station oder Wiederholungs-Übung ab
+        und überspringt Pausen. Schritte auf Zeit und Kraftsätze bleiben beim Tippen.</p>
       {!api && <p className="mono small warn">Dieser Browser hat keine Spracherkennung.</p>}
       <div className="row-gap">
         <button className="btn btn-ghost" onClick={() => start(false)} disabled={running || !api}>ZUHÖREN</button>

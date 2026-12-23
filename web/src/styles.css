@@ -397,3 +397,11 @@ textarea { resize: vertical; }
 .hrow-result { color: var(--accent-mobility); }
 .done-card .done-note, .done-card .small { color: var(--text-on-paper); }
 .done-card .done-note { text-align: left; }
+
+/* Spracheingabe im Training */
+.mic-btn.on { color: var(--text-primary); }
+.mic-btn.live { color: var(--accent-mobility); }
+.voice-line { margin: 0 16px 8px; padding: 6px 10px; border: 1px solid var(--border-hairline); color: var(--text-secondary); }
+.voice-line.hit { border-color: var(--accent-mobility); color: var(--text-primary); background: rgba(74, 139, 92, 0.18); }
+.voice-line.miss { border-color: var(--status-warn); color: var(--text-primary); }
+.mic-btn { margin-right: 0; color: var(--text-secondary); }

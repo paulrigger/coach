@@ -189,6 +189,10 @@ try {
   await p.getByRole('button', { name: 'PAUSE NACH JEDER RUNDE weniger' }).click();
   await shot(p, 'training-anpassen');
   await p.getByRole('button', { name: 'FÜR DIESE EINHEIT ÜBERNEHMEN' }).click();
+  await p.getByRole('button', { name: 'Spracheingabe an' }).click();
+  await p.getByText(/ERKANNT: WEITER/).waitFor();
+  await shot(p, 'training-sprache', { clip: { x: 0, y: 0, width: 390, height: 640 } });
+  await p.getByRole('button', { name: 'Spracheingabe aus' }).click();
   await p.getByRole('button', { name: 'TRAINING BEENDEN' }).click();
   await p.getByRole('button', { name: '8', exact: true }).click();
   await p.getByRole('button', { name: '4 von 5 Sternen' }).click();

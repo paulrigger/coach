@@ -41,9 +41,9 @@ und simuliertem Wetter (7 °C, Sonnenuntergang in 2,4 h). Zahlen und Uhrzeiten s
 |---|---|---|
 | ![Bearbeiten](docs/screenshots/workout-bearbeiten.png) | ![Uhr-Hinweis](docs/screenshots/training-uhr-hinweis.png) | ![Anpassen](docs/screenshots/training-anpassen.png) |
 
-| Heute erledigt (ohne Uhr) | Noch was Kleines? |
-|---|---|
-| ![Erledigt](docs/screenshots/heute-erledigt.png) | ![Noch was Kleines](docs/screenshots/heute-erledigt-noch-was.png) |
+| Heute erledigt (ohne Uhr) | Noch was Kleines? | Training: Spracheingabe „weiter“ |
+|---|---|---|
+| ![Erledigt](docs/screenshots/heute-erledigt.png) | ![Noch was Kleines](docs/screenshots/heute-erledigt-noch-was.png) | ![Spracheingabe](docs/screenshots/training-sprache.png) |
 
 **Neu erzeugen** (nach jeder sichtbaren Änderung an der Oberfläche, Bilder mit committen):
 

@@ -108,3 +108,14 @@ Nur Einheiten, die es in SmartRow exakt als Preset gibt oder die als einfache Ze
   Laufende Pausen auch direkt mit −15 / +15 s (Runden- und Satzpausen).
 - Gesperrt (Grundidee): Workouts, die auf dem Gerät laufen (Garmin-Lauf, Ausfahrt, SmartRow). Dort anpassen.
 - Der Verlauf bleibt unberührt: jede Einheit hat ihre eigene Kopie des Workouts.
+
+## Spracheingabe im Training (`web/src/lib/listen.ts`, `matchNext`)
+
+- Mikrofon-Knopf oben im Training, Standard aus, Einstellung bleibt auf dem Gerät.
+- Erkannt werden „weiter“, „next“, „nächste (Übung)“, „geschafft“, „fertig“.
+- Wirkung wie der Fertig-Knopf: Runde fertig (Flow), Station fertig (Zirkel), Wiederholungs-Schritt fertig (geführt);
+  in einer Pause wird die Pause übersprungen. Schritte auf Zeit laufen von selbst und reagieren nicht; Kraftsätze werden weiter getippt
+  (Gewicht und Wiederholungen je Satz).
+- Bestätigung: kurzer Piep und Zeile „ERKANNT: WEITER“. Nicht passend: Zeile „hier nur per Tipp“.
+- Während Coach selbst spricht, wird nichts ausgewertet; nach einem Treffer 1,5 s Sperre. iOS beendet die Erkennung immer wieder selbst,
+  Coach startet sie dann neu (gebremst bei vielen Neustarts). Ruht während „Training beenden“ und „Anpassen“.
