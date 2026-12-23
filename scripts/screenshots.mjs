@@ -79,7 +79,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, serviceWorkers: 'block', extraHTTPHeaders: headers });
     // Sprachausgabe/-erkennung stumm bzw. simuliert, damit nichts vom Gerät abhängt
     await ctx.addInitScript(() => {
-      Object.defineProperty(window, 'speechSynthesis', { value: { speak: (u) => setTimeout(() => u.onend?.(), 300), cancel() {}, getVoices: () => [], speaking: false, pending: false } });
+      Object.defineProperty(window, 'speechSynthesis', { value: { speak: (u) => setTimeout(() => u.onend?.(), 300), cancel() {}, getVoices: () => [], speaking: false, pending: false, addEventListener() {}, removeEventListener() {}, onvoiceschanged: null } });
       class Rec { start() { setTimeout(() => this.onstart?.(), 50); setTimeout(() => this.onaudiostart?.(), 100); setTimeout(() => this.onspeechstart?.(), 400);
         const r = (t, fin) => { const a = [{ transcript: t, confidence: 0.92 }]; a.isFinal = fin; return a; };
         setTimeout(() => this.onresult?.({ resultIndex: 0, results: [r('nächste Übung', true)] }), 800); }
@@ -92,6 +92,8 @@ try {
 
   // Heute zuhause (Heimnetz), Garmin/Wetter kompakt und aufgeklappt, offline
   let ctx = await ctxFor();
+  // Fehler der App sichtbar machen (sonst nur leere Seite und Timeout)
+  ctx.on('weberror', (e) => console.error('Seitenfehler:', e.error().message));
   let p = await ctx.newPage();
   await p.goto(URL);
   await p.getByText('01 / EMPFEHLUNG').waitFor();
@@ -124,7 +126,7 @@ try {
   await shot(p, 'workouts-import');
   await p.getByRole('button', { name: 'SPEICHERN' }).click();
   await p.getByRole('button', { name: 'SCHLIESSEN' }).click();
-  await p.getByRole('button', { name: 'PLAN AKTIVIEREN' }).click();
+  await p.getByRole('button', { name: 'AKTIVIEREN', exact: true }).first().click();
   await shot(p, 'workouts-plaene', { clip: { x: 0, y: 0, width: 390, height: 520 } });
 
   // Verlauf mit Monatskalender

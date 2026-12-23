@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { EQUIPMENT_CATEGORIES, type Bootstrap, type Equipment, type EquipmentCategory } from '../../../src/shared/types.ts';
 import { api, type GeoResult, type WeatherPlace } from '../lib/api.ts';
 import { autoPortable, isPortable } from '../../../src/shared/place.ts';
-import { audioPrefs, germanVoices, speak, speakWith, unlockAudio, voicePref } from '../lib/device.ts';
+import { audioPrefs, musicPref, type MusicMode, germanVoices, speak, speakWith, unlockAudio, voicePref } from '../lib/device.ts';
 import { VoiceProbe } from './VoiceProbe.tsx';
 
 /** Standort fürs Wetter: Ort suchen (Open-Meteo), antippen, gespeichert. Standard ist Lustenau. */
@@ -108,6 +108,8 @@ function AudioSection() {
   const [sound, setSound] = useState(audioPrefs.sound);
   const [voice, setVoice] = useState(audioPrefs.voice);
   const toggle = (k: 'sound' | 'voice', on: boolean) => { audioPrefs.set(k, on); (k === 'sound' ? setSound : setVoice)(on); };
+  const [music, setMusic] = useState<MusicMode>(musicPref.mode);
+  const pickMusic = (m: MusicMode) => { musicPref.set(m); setMusic(m); };
   const probe = () => { unlockAudio(); speak('Pause, 1 Minute. Danach: Kettlebell Swings, 20 Wiederholungen'); };
   return (
     <section className="stack pad settings-block">
@@ -122,9 +124,17 @@ function AudioSection() {
           <span className="mono small dim">AM ENDE VON PAUSE UND SCHRITT</span></span>
         <button className={`btn btn-small ${sound ? 'btn-paper' : ''}`} aria-pressed={sound} onClick={() => toggle('sound', !sound)}>{sound ? 'AN' : 'AUS'}</button>
       </div>
+      <div className="erow">
+        <span className="erow-name"><span className="display">Musik bei Ansagen</span>
+          <span className="mono small dim">{music === 'duck' ? 'LEISER · ANSAGE FOLGT DEM STUMM-SCHALTER' : 'PAUSIEREN · ANSAGE AUCH BEI STUMMEM IPHONE'}</span></span>
+        <span style={{ display: 'flex', gap: 6 }}>
+          <button className={`btn btn-small ${music === 'duck' ? 'btn-paper' : ''}`} aria-pressed={music === 'duck'} onClick={() => pickMusic('duck')}>LEISER</button>
+          <button className={`btn btn-small ${music === 'pause' ? 'btn-paper' : ''}`} aria-pressed={music === 'pause'} onClick={() => pickMusic('pause')}>PAUSE</button>
+        </span>
+      </div>
       <VoicePicker disabled={!voice} />
       <button className="link mono" onClick={probe} disabled={!voice}>▶ ANSAGE PROBEHÖREN</button>
-      <p className="mono small dim">Nur mit Coach im Vordergrund und Display an. Musik wird während der Ansage leiser, wenn das iPhone das unterstützt.</p>
+      <p className="mono small dim">Nur mit Coach im Vordergrund und Display an. Nach jeder Ansage gibt Coach den Ton wieder frei, Spotify spielt weiter.</p>
     </section>
   );
 }

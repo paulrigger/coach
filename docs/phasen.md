@@ -34,6 +34,6 @@ Web-Push, Gewichtsverlauf und Rundenzeiten sind nicht umgesetzt.
 - **Rudern als eigene Kategorie** mit sechs isolierten Einheiten (keine Hyrox-Kombinationen).
 - **Wetter:** Open-Meteo, dieselbe Quelle und dieselben Variablen (`FORECAST_LAT/LON`) wie beim Smarthome-Projekt. Der Standort ist in der App wählbar.
 - **Ort:** keine Filter „zuhause/unterwegs“ mehr, sondern eine Dabei-Auswahl nur unterwegs.
-- **Ton:** Ansagen mit iOS-Stimme, Audio-Session `playback` während des Trainings.
+- **Ton:** Ansagen mit iOS-Stimme, Audio-Session nur während der Ansage (Musik leiser oder kurz pausiert, danach spielt sie weiter).
 - **Löschen:** Workouts und Verlaufseinträge löschbar, Garmin-Aktivitäten nicht.
 - **Pläne:** werden nach Datum automatisch aktiv oder pausiert. Von Hand pausierte Pläne bleiben pausiert.

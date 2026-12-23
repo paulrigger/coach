@@ -14,20 +14,57 @@ export const audioPrefs = {
   },
 };
 
-// Safari Audio Session API. 'transient': Ansagen folgen dem Stumm-Schalter, Musik wird nur leiser.
-// 'playback' (nur während eines Trainings): Ansagen und Signalton auch bei stummem Handy, Musik pausiert.
+// Safari Audio Session API. Die Session wird nur für die Dauer einer Ansage gehalten:
+// - in Ruhe 'ambient': mischt sich mit Spotify, unterbricht nichts;
+// - während Ansage/Ton je nach Einstellung 'transient' (Musik wird leiser, folgt dem Stumm-Schalter)
+//   oder 'playback' (Musik pausiert, Ansage auch bei stummem iPhone).
+// Danach zurück auf 'ambient' und AudioContext anhalten: erst dann gibt iOS die Session frei und
+// Spotify spielt weiter. (Vorher hielt das Training 'playback' durchgehend, Spotify blieb pausiert.)
+export type MusicMode = 'duck' | 'pause';
+export const musicPref = {
+  get mode(): MusicMode { return localStorage.getItem('coach.music') === 'pause' ? 'pause' : 'duck'; },
+  set(m: MusicMode) { localStorage.setItem('coach.music', m); },
+};
+
 let trainingAudio = false;
+/** Training aktiv/inaktiv. Hält selbst keine Session mehr, gibt am Ende alles frei. */
 export function setTrainingAudio(on: boolean) {
   trainingAudio = on;
-  applyAudioSession();
+  if (!on) releaseNow();
 }
-function applyAudioSession() {
+
+function setSessionType(type: 'ambient' | 'transient' | 'playback') {
   const nav = navigator as Navigator & { audioSession?: { type: string } };
-  try { if (nav.audioSession) nav.audioSession.type = trainingAudio ? 'playback' : 'transient'; } catch { /* nicht unterstützt */ }
+  try { if (nav.audioSession && nav.audioSession.type !== type) nav.audioSession.type = type; } catch { /* nicht unterstützt */ }
+}
+
+let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+let beepUntil = 0;
+
+/** Session für eine Ansage oder einen Ton übernehmen. */
+function holdAudio() {
+  clearTimeout(releaseTimer);
+  setSessionType(trainingAudio && musicPref.mode === 'pause' ? 'playback' : 'transient');
+}
+
+/** Freigeben, sobald weder gesprochen noch gepiept wird (kurze Nachlaufzeit gegen Flattern zwischen Ansagen). */
+function releaseSoon(delayMs = 600) {
+  clearTimeout(releaseTimer);
+  releaseTimer = setTimeout(() => {
+    const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+    if ((synth && (synth.speaking || synth.pending)) || performance.now() < beepUntil) { releaseSoon(300); return; }
+    releaseNow();
+  }, delayMs);
+}
+
+function releaseNow() {
+  clearTimeout(releaseTimer);
+  if (ctx && ctx.state === 'running') void ctx.suspend();
+  setSessionType('ambient');
 }
 
 export function unlockAudio() {
-  applyAudioSession();
+  holdAudio();
   if (!ctx) ctx = new AudioContext();
   if (ctx.state === 'suspended') void ctx.resume();
   // Sprachausgabe einmal stumm anstoßen, damit spätere Ansagen ohne Tipp gehen (iOS).
@@ -37,6 +74,7 @@ export function unlockAudio() {
     u.volume = 0;
     window.speechSynthesis.speak(u);
   }
+  releaseSoon();
 }
 let spokeOnce = false;
 
@@ -75,7 +113,16 @@ export function speakWith(voice: SpeechSynthesisVoice | null, text: string) {
   u.lang = 'de-DE';
   if (voice) u.voice = voice;
   u.rate = 1.05;
-  synth.speak(u);
+  say(u);
+}
+
+/** Sprechen mit Session halten/freigeben. */
+function say(u: SpeechSynthesisUtterance) {
+  holdAudio();
+  u.onend = () => releaseSoon();
+  u.onerror = () => releaseSoon();
+  window.speechSynthesis.speak(u);
+  releaseSoon(15000); // Sicherheitsnetz, falls iOS onend nicht meldet
 }
 
 /** Ansage sprechen. Zahlen des Countdowns unterbrechen eine laufende Ansage, damit sie pünktlich kommen. */
@@ -88,11 +135,14 @@ export function speak(text: string, interrupt = false) {
   const v = germanVoice();
   if (v) u.voice = v;
   u.rate = 1.05;
-  synth.speak(u);
+  say(u);
 }
 
 export function beep(times = 1) {
   if (!ctx || !audioPrefs.sound || audioPrefs.muted) return;
+  holdAudio();
+  if (ctx.state === 'suspended') void ctx.resume();
+  beepUntil = performance.now() + times * 300 + 100;
   for (let i = 0; i < times; i++) {
     const t = ctx.currentTime + i * 0.3;
     const o = ctx.createOscillator();
@@ -104,6 +154,7 @@ export function beep(times = 1) {
     o.start(t);
     o.stop(t + 0.22);
   }
+  releaseSoon(times * 300 + 300);
 }
 
 /** Bildschirm wach halten. Nach App-Wechsel neu anfordern (visibilitychange). */

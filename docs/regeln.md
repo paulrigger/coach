@@ -78,7 +78,9 @@ Nur Einheiten, die es in SmartRow exakt als Preset gibt oder die als einfache Ze
 - Zu Beginn „Pause, 1 Minute 30. Danach: …“, „Runde 3 von 5“, „Letzte Runde“, „Halbzeit“ ab 2 min, „drei, zwei, eins“ vor jedem Ende auf Zeit.
 - Veraltetes wird nicht nachgeholt: Zahlen nach 0,9 s, Ansagen nach 4 s verworfen.
 - Der Stumm-Knopf im Training schaltet Ansagen und Signalton gemeinsam ab. Die Einstellungen bleiben unverändert.
-- Audio: Während des Trainings ist die Audio-Session `playback` (Ansagen auch bei stummem Gerät), sonst `transient` (Musik wird nur leiser).
+- Audio: Coach hält die Audio-Session **nur während einer Ansage oder eines Signaltons**, danach `ambient` und AudioContext angehalten, damit Spotify weiterspielt.
+  Einstellung „Musik bei Ansagen“: LEISER (`transient`, Standard, folgt dem Stumm-Schalter) oder PAUSE (`playback`, Ansage auch bei stummem iPhone).
+  Nie eine Session über das ganze Training halten: Dann bleibt Spotify nach der ersten Ansage pausiert.
   Das wirkt nur im Vordergrund mit Display an.
 
 ## Bewertung und Fortschritt
