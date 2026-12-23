@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Bootstrap, Workout } from '../../src/shared/types.ts';
 import { api, AuthError, type WeatherInfo } from './lib/api.ts';
 import { activeSessions, flushSync, type SessionRecord } from './lib/sessions.ts';
@@ -19,12 +19,45 @@ type View =
   | { name: 'settings' }
   | { name: 'run'; uuid: string };
 
+/** Zustand für die Browser-Historie: nur IDs, keine ganzen Workouts. */
+type SerialView = { name: 'today' | 'workouts' | 'history' | 'settings' } | { name: 'detail'; id: number } | { name: 'run'; uuid: string };
+function serializeView(v: View): SerialView {
+  if (v.name === 'detail') return { name: 'detail', id: v.workout.id };
+  if (v.name === 'run') return { name: 'run', uuid: v.uuid };
+  return { name: v.name };
+}
+function restoreView(v: SerialView, boot: { workouts: Workout[] } | null): View {
+  if (v.name === 'detail') {
+    const w = boot?.workouts.find((x) => x.id === v.id);
+    return w ? { name: 'detail', workout: w } : { name: 'workouts' };
+  }
+  if (v.name === 'run') return { name: 'run', uuid: v.uuid };
+  return { name: v.name };
+}
+
 type Auth = 'checking' | 'login' | 'ok';
 
 export function App() {
   const [auth, setAuth] = useState<Auth>('checking');
   const [boot, setBoot] = useState<(Bootstrap & { cached: boolean }) | null>(null);
-  const [view, setView] = useState<View>({ name: 'today' });
+  const [view, setViewState] = useState<View>({ name: 'today' });
+  // Ansichten sind Browser-Historie-Einträge: Zurück geht dorthin, wo man herkam (z. B. Heute oder Workouts).
+  const bootRef = useRef<(Bootstrap & { cached: boolean }) | null>(null);
+  useEffect(() => { bootRef.current = boot; }, [boot]);
+  const navigate = useCallback((next: View) => {
+    history.pushState({ v: serializeView(next) }, '');
+    setViewState(next);
+  }, []);
+  useEffect(() => {
+    history.replaceState({ v: { name: 'today' } }, '');
+    const onPop = (e: PopStateEvent) => {
+      const v = (e.state?.v ?? { name: 'today' }) as SerialView;
+      setViewState(restoreView(v, bootRef.current));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const setView = navigate;
   const [resume, setResume] = useState<SessionRecord | null>(null);
   const [tick, setTick] = useState(0);
   const [pending, setPending] = useState(0);
@@ -96,7 +129,7 @@ export function App() {
         key={view.uuid}
         uuid={view.uuid}
         boot={boot}
-        onExit={() => { setView({ name: 'today' }); changed(); }}
+        onExit={() => { changed(); history.back(); }}
         onExercisesChanged={reloadBoot}
       />
     );

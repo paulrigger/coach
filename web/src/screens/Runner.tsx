@@ -283,7 +283,7 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
   return (
     <div className="screen runner">
       <header className="run-head">
-        <button className="link mono" onClick={onExit} aria-label="Zurück zu Heute">← HEUTE</button>
+        <button className="link mono" onClick={onExit} aria-label="Zurück">← ZURÜCK</button>
         <span className="run-head-right">
           <span className="mono dim">{clock(elapsed)}</span>
           <button className={`mute-btn ${muted ? 'on' : ''}`} onClick={toggleMute} aria-pressed={muted}
