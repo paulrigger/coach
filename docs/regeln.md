@@ -38,7 +38,17 @@ Eine Karte ist die Empfehlung und wird hervorgehoben. Ihre Begründung nennt die
 ### 3. Wann neu berechnet wird
 
 Garmin wird alle 30 Minuten abgerufen. Vorschläge werden beim Öffnen der App gespeichert, pro Tag und Ort.
-Neu berechnet werden sie nur, wenn sich Tageslimit, Belastungsfokus oder Wetter ändern oder wenn „Andere Vorschläge“ getippt wird.
+Neu berechnet werden sie nur, wenn sich Tageslimit, Belastungsfokus oder Wetter ändern, ein Training abgeschlossen wird, oder wenn „Andere Vorschläge“ getippt wird.
+
+### 4. Nach einem Training am selben Tag (`afterDone`, `doneToday`)
+
+- Heute zeigt oben die Erledigt-Karte: was gemacht wurde, Dauer, RPE, Sterne, ob die Uhr mitlief (Garmin-Aktivität zugeordnet).
+- Weitere Vorschläge sind zugeklappt („Noch was Kleines?“), höchstens drei, nur passende (keine „zu harten“ zum Auffüllen).
+- Obergrenze: nach einer harten Einheit (RPE ≥ 8, Ø-Puls ≥ 150, oder ohne RPE ein hartes Workout) höchstens locker, sonst höchstens mittel.
+- Heute erledigte Workouts kommen nicht noch einmal.
+- **Ohne Uhr aufgezeichnet:** Garmin kennt das Training nicht (Belastungsfokus, Erholungszeit bleiben unverändert). Coach rechnet es trotzdem ein:
+  harte Einheit für die 24-h-Regel, Rotation („zuletzt“), Obergrenze am selben Tag. Die Karte sagt das ausdrücklich.
+- Beim Start fragt Coach per Ansage „Garmin gestartet?“ und zeigt drei Minuten lang einen Hinweis.
 Ein Morgenjob ist bewusst nicht vorhanden, der 30-Minuten-Abruf deckt den Morgen ab.
 
 ## Ort und Wetter
@@ -88,3 +98,13 @@ Nur Einheiten, die es in SmartRow exakt als Preset gibt oder die als einfache Ze
 - Einheiten bekommen RPE (1–10), Daumen und Sterne (1–5, wie es sich angefühlt hat).
 - `get_progress` (MCP) liefert Sätze, Wiederholungen, Gewicht und Zeit je Übung und Trainingstag.
 - Steigerungsregeln für Monatspläne stehen im Prompt in `docs/mcp.md`, nicht im Code.
+
+## Anpassen (`src/shared/edit.ts`)
+
+- **Workouts › Detail › BEARBEITEN:** Name, Runden, Rundenpause, je Übung Sätze, Wiederholungen / Zeit / Strecke, Gewicht, Pause, Notiz;
+  Übungen hinzufügen, entfernen, verschieben. Gespeichert wird nur mit Verbindung; Minuten werden neu berechnet, `edited_at` gesetzt.
+- **Im Training › ANPASSEN:** nur Zahlen und Notizen (Reihenfolge bleibt, damit der Fortschritt stimmt). Gilt sofort für diese Einheit;
+  „Auch im Workout speichern“ schreibt es zusätzlich ins Workout. Eine laufende Rundenpause wird auf die neue Länge gesetzt.
+  Laufende Pausen auch direkt mit −15 / +15 s (Runden- und Satzpausen).
+- Gesperrt (Grundidee): Workouts, die auf dem Gerät laufen (Garmin-Lauf, Ausfahrt, SmartRow). Dort anpassen.
+- Der Verlauf bleibt unberührt: jede Einheit hat ihre eigene Kopie des Workouts.

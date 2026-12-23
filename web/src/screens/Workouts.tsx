@@ -8,6 +8,8 @@ import { itemName } from '../../../src/shared/format.ts';
 import { itemLine, roundPauseLine, structureLine, structureShort } from '../../../src/shared/structure.ts';
 import { CueSheet } from './CueSheet.tsx';
 import { exportToFile, ImportPanel, PlansSection } from './Transfer.tsx';
+import { WorkoutEditor } from './WorkoutEditor.tsx';
+import { isEditable, type WorkoutEdit } from '../../../src/shared/edit.ts';
 import type { Exercise } from '../../../src/shared/types.ts';
 
 interface ListProps { boot: Bootstrap & { cached: boolean }; open: (w: Workout) => void; onChanged: () => void }
@@ -103,10 +105,19 @@ export function WorkoutList({ boot, open, onChanged }: ListProps) {
   );
 }
 
-interface DetailProps { boot: Bootstrap & { cached: boolean }; w: Workout; onBack: () => void; onRun: (uuid: string) => void; onDeleted: () => void }
+interface DetailProps { boot: Bootstrap & { cached: boolean }; w: Workout; onBack: () => void; onRun: (uuid: string) => void; onDeleted: () => void; onChanged: () => void }
 
-export function WorkoutDetail({ boot, w, onBack, onRun, onDeleted }: DetailProps) {
+export function WorkoutDetail({ boot, w: given, onBack, onRun, onDeleted, onChanged }: DetailProps) {
+  // Nach dem Bearbeiten: aktuellen Stand aus dem neu geladenen Bootstrap zeigen.
+  const w = boot.workouts.find((x) => x.id === given.id) ?? given;
   const [delMsg, setDelMsg] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const saveEdit = async (e: WorkoutEdit) => {
+    await api.saveWorkoutContent(w.id, e);
+    onChanged();
+    setEditing(false);
+    return null;
+  };
   const remove = async () => {
     if (!window.confirm(`„${w.name}“ löschen?\n\nEs verschwindet aus Workouts, Vorschlägen und Plänen. Dein Verlauf bleibt erhalten.`)) return;
     try { await api.deleteWorkout(w.id); onDeleted(); } catch { setDelMsg('Löschen nur mit Verbindung möglich'); }
@@ -191,6 +202,11 @@ export function WorkoutDetail({ boot, w, onBack, onRun, onDeleted }: DetailProps
         )}
       </ol>
       <button className="btn btn-paper btn-xl" onClick={start} disabled={w.items.length === 0}>TRAINING STARTEN →</button>
+      {isEditable(w) ? (
+        <button className="btn btn-ghost" onClick={() => setEditing(true)}>BEARBEITEN</button>
+      ) : (
+        <p className="mono small dim">LÄUFT AUF DEM GERÄT · DORT ANPASSEN</p>
+      )}
       {w.category === 'cardio' && w.runs_on !== 'garmin' && w.runs_on !== 'free'
         && w.equipment_ids.some((id) => boot.equipment.find((e) => e.id === id)?.category === 'bike') && (
         <>
@@ -201,6 +217,7 @@ export function WorkoutDetail({ boot, w, onBack, onRun, onDeleted }: DetailProps
       <button className="link mono small danger-link" onClick={remove} disabled={boot.cached}>TRAINING LÖSCHEN</button>
       {delMsg && <p className="mono small warn">{delMsg}</p>}
       {cueEx && <CueSheet ex={cueEx} equipment={boot.equipment} onClose={() => setCueEx(null)} onSaved={() => setCueEx(null)} />}
+      {editing && <WorkoutEditor w={w} exercises={boot.exercises} mode="workout" online={!boot.cached} onSave={saveEdit} onCancel={() => setEditing(false)} />}
     </div>
   );
 }

@@ -37,6 +37,14 @@ und simuliertem Wetter (7 °C, Sonnenuntergang in 2,4 h). Zahlen und Uhrzeiten s
 |---|---|
 | ![Wetter und Ton](docs/screenshots/einstellungen-wetter-ton.png) | ![Spracheingabe](docs/screenshots/einstellungen-spracheingabe.png) |
 
+| Workout bearbeiten | Training: Uhr gestartet? | Training anpassen (nur diese Einheit) |
+|---|---|---|
+| ![Bearbeiten](docs/screenshots/workout-bearbeiten.png) | ![Uhr-Hinweis](docs/screenshots/training-uhr-hinweis.png) | ![Anpassen](docs/screenshots/training-anpassen.png) |
+
+| Heute erledigt (ohne Uhr) | Noch was Kleines? |
+|---|---|
+| ![Erledigt](docs/screenshots/heute-erledigt.png) | ![Noch was Kleines](docs/screenshots/heute-erledigt-noch-was.png) |
+
 **Neu erzeugen** (nach jeder sichtbaren Änderung an der Oberfläche, Bilder mit committen):
 
 ```bash
@@ -100,4 +108,5 @@ Deploy läuft automatisch über `main` und den Sync-Timer, Backup und Wiederhers
 - **Tests** für jede Regel und jede Migration. `npm test` und `npm run typecheck` grün vor jedem Push.
 - **Doku** mit jeder Änderung nachziehen. Bei sichtbaren Änderungen **Screenshots** mit `scripts/screenshots.mjs` neu erzeugen und committen.
 - **Daten auf dem Pi** nur über Migrationen mit Marke (`seed_marks`) ändern. Verlauf nie anfassen, gelöschte oder pausierte Workouts bleiben erhalten.
+  Workouts mit `edited_at` (in der App oder per `update_workout` geändert) fassen Seed-Migrationen nicht mehr an.
 - **Geheimnisse** nie ins Repo und nie in Chats oder Dokumente. Nur Variablennamen in der Doku.

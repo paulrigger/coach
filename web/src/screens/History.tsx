@@ -10,6 +10,9 @@ import { MonthCalendar } from './MonthCalendar.tsx';
 interface Row {
   uuid: string; name: string; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null; stars?: number | null; synced: boolean; entries: number;
   avgHr?: number | null;
+  /** Notiz zum Training und was der tägliche Notizen-Job daraus gemacht hat. */
+  note?: string | null;
+  noteResult?: string | null;
   /** Kategorie für Farbe im Kalender. */
   cat: string;
   /** Aktivität nur auf der Uhr (nicht über Coach): Typ-Bezeichnung und Garmin-Name. */
@@ -26,15 +29,15 @@ export function History({ refreshKey }: { refreshKey: number }) {
     (async () => {
       const local = (await store.all()).map((r: SessionRecord) => ({
         uuid: r.uuid, name: r.workout_snapshot.name, started_at: r.started_at, finished_at: r.finished_at,
-        rpe: r.rpe, rating: r.rating, stars: r.stars, synced: r.synced, entries: r.entries.length, cat: r.workout_snapshot.category,
+        rpe: r.rpe, rating: r.rating, stars: r.stars, synced: r.synced, entries: r.entries.length, cat: r.workout_snapshot.category, note: r.note as string | null,
       }));
       const byId = new Map<string, Row>(local.map((r) => [r.uuid, r]));
       try {
         for (const s of await api.listServerSessions()) {
           const known = byId.get(s.uuid);
           if (!known) {
-            byId.set(s.uuid, { uuid: s.uuid, name: s.workout_snapshot.name, started_at: s.started_at, finished_at: s.finished_at, rpe: s.rpe, rating: s.rating, stars: s.stars, synced: true, entries: 0, avgHr: s.avg_hr ?? null, cat: s.workout_snapshot.category ?? 'cardio' });
-          } else known.avgHr = s.avg_hr ?? null;
+            byId.set(s.uuid, { uuid: s.uuid, name: s.workout_snapshot.name, started_at: s.started_at, finished_at: s.finished_at, rpe: s.rpe, rating: s.rating, stars: s.stars, synced: true, entries: 0, avgHr: s.avg_hr ?? null, cat: s.workout_snapshot.category ?? 'cardio', note: s.note ?? null, noteResult: s.note_result ?? null });
+          } else { known.avgHr = s.avg_hr ?? null; known.noteResult = s.note_result ?? null; known.note = known.note ?? s.note ?? null; }
         }
         for (const a of await api.activities(365)) {
           byId.set(`g:${a.id}`, {
@@ -88,6 +91,8 @@ export function History({ refreshKey }: { refreshKey: number }) {
               {r.rpe ? ` · RPE ${r.rpe}` : ''}{r.rating === 'up' ? ' · ▲' : r.rating === 'down' ? ' · ▼' : ''}{r.stars ? ` · ${'★'.repeat(r.stars)}` : ''}
               {r.finished_at && !r.synced ? ' · NICHT SYNCHRON' : ''}
             </span>
+            {r.note && <span className="hrow-note small">„{r.note}“</span>}
+            {r.noteResult && <span className="mono small hrow-result">↳ {r.noteResult}</span>}
             {!r.garmin && <button className="link mono small danger-link" onClick={() => remove(r)}>LÖSCHEN</button>}
           </div>
         );

@@ -9,7 +9,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db.ts';
-import { listSessions, loadBootstrap } from './service.ts';
+import { listSessions, loadBootstrap, markNoteHandled, updateWorkoutContent } from './service.ts';
+import { editOf } from '../shared/edit.ts';
+import { structureLine } from '../shared/structure.ts';
 import { checkTransfer, importTransfer, listPlans } from './transfer.ts';
 import { progressRows, summarizeProgress } from './progress.ts';
 import { isPrivateIp } from '../shared/where.ts';
@@ -106,17 +108,22 @@ export function mcpTools(db: Db): Tool[] {
       name: 'get_sessions',
       description: 'Trainingsverlauf der letzten Tage: Workout, Beginn, Dauer, RPE (1–10), Sterne (1–5, wie gut es sich angefühlt hat; null = nicht bewertet), Daumen (up/down), Notiz. '
         + `Als hart gilt RPE ≥ ${RULES.hardRpe} oder Ø-Puls ≥ ${RULES.hardHrAvg ?? '–'}.`,
-      inputSchema: obj({ days: { type: 'integer', minimum: 1, maximum: 365, default: 30 } }),
+      inputSchema: obj({
+        days: { type: 'integer', minimum: 1, maximum: 365, default: 30 },
+        open_notes: { type: 'boolean', description: 'Nur abgeschlossene Einheiten mit Notiz, die noch nicht bearbeitet ist (für den Notizen-Job).' },
+      }),
       annotations: READ,
       run: (a) => {
         const days = Number.isInteger(a.days) ? Number(a.days) : 30;
         const since = Date.now() - days * 86_400_000;
         return listSessions(db, 1000)
           .filter((s: any) => Date.parse(s.started_at) >= since)
+          .filter((s: any) => !a.open_notes || (s.finished_at && s.note && !s.note_handled_at))
           .map((s: any) => ({
-            workout: s.workout_snapshot?.name ?? null, started_at: s.started_at,
+            uuid: s.uuid, workout: s.workout_snapshot?.name ?? null, started_at: s.started_at,
             minutes: s.finished_at ? Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000) : null,
             finished: !!s.finished_at, rpe: s.rpe, rating: s.rating, stars: s.stars ?? null, note: s.note,
+            note_handled: !!s.note_handled_at, note_result: s.note_result ?? null,
           }));
       },
     },
@@ -195,6 +202,62 @@ export function mcpTools(db: Db): Tool[] {
       }, ['plan']),
       annotations: WRITE,
       run: (a) => importOrThrow(db, { version: 1, exercises: a.exercises ?? [], workouts: a.workouts ?? [], plans: [a.plan] }),
+    },
+    {
+      name: 'update_workout',
+      description: 'Ändert ein bestehendes Workout (z. B. aus Pauls Trainingsnotizen): neuer Name, Runden, Rundenpause und/oder die komplette '
+        + 'Übungsliste im Format von get_workout (Übungen per Name; erst get_workout lesen, dann die ganze Liste geändert zurückgeben). '
+        + 'Gleiche Prüfung wie der Editor in der App; Workouts, die auf dem Gerät laufen (Garmin, Ausfahrt, SmartRow), sind gesperrt. '
+        + 'Status, Löschen und Verlauf bleiben unberührt. Nur ändern, was die Notiz klar verlangt.',
+      inputSchema: obj({
+        name: { type: 'string', description: 'Aktueller Name des Workouts' },
+        new_name: { type: 'string' },
+        rounds: { type: 'integer', minimum: 1, maximum: 20 },
+        rest_between_rounds_s: { type: 'integer', minimum: 0, maximum: 900 },
+        items: { type: 'array', items: { type: 'object' } },
+      }, ['name']),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      run: (a) => {
+        const b = boot();
+        const w = b.workouts.find((x) => x.name.toLocaleLowerCase('de') === String(a.name).trim().toLocaleLowerCase('de'));
+        if (!w) throw new ToolError(`Workout „${String(a.name)}“ gibt es nicht.`);
+        const e = editOf(w);
+        if (typeof a.new_name === 'string') e.name = a.new_name;
+        if (a.rounds !== undefined) e.rounds = Number(a.rounds);
+        if (a.rest_between_rounds_s !== undefined) e.rest_between_rounds_s = Number(a.rest_between_rounds_s) || null;
+        if (Array.isArray(a.items)) {
+          const byName = new Map(b.exercises.map((x) => [x.name.toLocaleLowerCase('de'), x.id]));
+          const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+          e.items = (a.items as Json[]).map((it, i) => {
+            const exName = typeof it.exercise === 'string' ? it.exercise.trim() : '';
+            const exercise_id = exName ? byName.get(exName.toLocaleLowerCase('de')) : null;
+            if (exName && exercise_id === undefined) throw new ToolError(`Übung ${i + 1}: „${exName}“ gibt es nicht (get_exercises, sonst create_exercise).`);
+            return {
+              exercise_id: exercise_id ?? null, label: typeof it.label === 'string' ? it.label : null, block: typeof it.block === 'string' ? it.block : 'A',
+              sets: num(it.sets), reps: num(it.reps), duration_s: num(it.duration_s), distance_m: num(it.distance_m),
+              target_weight_kg: num(it.target_weight_kg), target_zone: typeof it.target_zone === 'string' ? it.target_zone : null,
+              rest_s: num(it.rest_s), note: typeof it.note === 'string' ? it.note : null,
+            };
+          });
+        }
+        const r = updateWorkoutContent(db, w.id, e);
+        if (!r.ok) throw new ToolError(`Nicht gespeichert:\n- ${r.errors.join('\n- ')}`);
+        const after = boot().workouts.find((x) => x.id === w.id)!;
+        return { ok: true, name: after.name, est_minutes: after.est_minutes, before: structureLine(w), after: structureLine(after) };
+      },
+    },
+    {
+      name: 'mark_note_handled',
+      description: 'Markiert die Notiz einer Einheit als bearbeitet (Notizen-Job), damit sie nicht noch einmal umgesetzt wird. '
+        + 'result: ein kurzer Satz für Paul, was daraus wurde (z. B. „King Leonidas: Rundenpause 2:00 → 1:45“ oder „Nichts geändert: nur Kommentar“). '
+        + 'Paul sieht ihn im Verlauf.',
+      inputSchema: obj({ uuid: { type: 'string' }, result: { type: 'string', maxLength: 300 } }, ['uuid', 'result']),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      run: (a) => {
+        if (!String(a.result ?? '').trim()) throw new ToolError('result fehlt');
+        if (!markNoteHandled(db, String(a.uuid), String(a.result))) throw new ToolError('Keine Einheit mit Notiz unter dieser uuid.');
+        return { ok: true };
+      },
     },
   ];
 }

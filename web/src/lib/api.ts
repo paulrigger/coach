@@ -37,6 +37,14 @@ export interface Suggestion {
     workout: Workout | null;
   }[];
   cached?: boolean;
+  /** Heute erledigte Coach-Trainings (neueste zuerst). */
+  done?: DoneToday[];
+}
+
+export interface DoneToday {
+  uuid: string; workout_id: number; name: string; category: string; intensity: string;
+  started_at: string; finished_at: string; minutes: number; rpe: number | null; stars: number | null;
+  withWatch: boolean; avg_hr: number | null; hard: boolean;
 }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -110,7 +118,7 @@ export const api = {
   setPlanStatus: (id: number, status: 'active' | 'paused') => call<{ ok: true }>('PUT', `/api/plans/${id}`, { status }),
 
   syncSessions: (sessions: SessionPayload[]) => call<{ sessions: number; entries: number }>('POST', '/api/sessions/sync', { sessions }),
-  listServerSessions: () => call<{ uuid: string; workout_snapshot: Workout; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null; stars: number | null; avg_hr?: number | null }[]>('GET', '/api/sessions'),
+  listServerSessions: () => call<{ uuid: string; workout_snapshot: Workout; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null; stars: number | null; avg_hr?: number | null; note?: string | null; note_result?: string | null }[]>('GET', '/api/sessions'),
   activities: (days = 60) => call<GarminActivity[]>('GET', `/api/activities?days=${days}`),
 
   saveEquipment: (id: number, body: Record<string, unknown>) => call<{ ok: true }>('PUT', `/api/equipment/${id}`, body),
@@ -118,6 +126,7 @@ export const api = {
   mywhooshUpload: (id: number) => call<{ ok: true; response: unknown }>('POST', `/api/workouts/${id}/mywhoosh`),
   saveExercise: (id: number, body: Record<string, unknown>) => call<{ ok: true }>('PUT', `/api/exercises/${id}`, body),
   setWorkoutStatus: (id: number, status: 'draft' | 'active' | 'paused') => call<{ ok: true }>('PUT', `/api/workouts/${id}`, { status }),
+  saveWorkoutContent: (id: number, edit: unknown) => call<{ ok: true; workout: Workout }>('PUT', `/api/workouts/${id}/content`, edit),
   deleteWorkout: (id: number) => call<{ ok: true }>('DELETE', `/api/workouts/${id}`),
   deleteSession: (uuid: string) => call<{ ok: true }>('DELETE', `/api/sessions/${uuid}`),
 };

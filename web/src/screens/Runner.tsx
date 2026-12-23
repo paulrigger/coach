@@ -8,11 +8,16 @@ import { cuesFor, currentPhase, dueCues } from '../../../src/shared/voice.ts';
 import { clock, CAT_LABEL, FORMAT_LABEL, INTENSITY_LABEL } from '../lib/util.ts';
 import { CueSheet } from './CueSheet.tsx';
 import { FinishPanel } from './FinishPanel.tsx';
+import { WorkoutEditor } from './WorkoutEditor.tsx';
+import { applyEdit, isEditable, type WorkoutEdit } from '../../../src/shared/edit.ts';
+import { api } from '../lib/api.ts';
 
 interface Props {
   uuid: string;
   boot: Bootstrap;
   onExit: () => void;
+  /** Nach „Training beenden“: zu Heute (Erledigt-Ansicht). */
+  onFinished?: () => void;
   onExercisesChanged: () => void;
 }
 
@@ -56,7 +61,7 @@ export function automate(r: SessionRecord, t: number): number {
   return beeps;
 }
 
-export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
+export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: Props) {
   const [rec, setRec] = useState<SessionRecord | null>(null);
   const recRef = useRef<SessionRecord | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -65,6 +70,8 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
   const [muted, setMuted] = useState(audioPrefs.muted);
   const toggleMute = () => { audioPrefs.set('mute', !muted); setMuted(!muted); };
   const [finishOpen, setFinishOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [watchHintOff, setWatchHintOff] = useState(false);
   const [lastEntries, setLastEntries] = useState<Awaited<ReturnType<typeof lastEntriesFor>>>([]);
   const names = useMemo(() => nameMap(boot), [boot]);
 
@@ -89,6 +96,15 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
     window.addEventListener('pointerdown', once, { once: true });
     return () => window.removeEventListener('pointerdown', once);
   }, []);
+
+  // Beim Start kurz fragen, ob die Uhr mitläuft: ohne Garmin-Aufzeichnung zählt die Belastung dort nicht.
+  useEffect(() => {
+    if (!rec || rec.entries.length > 0 || Date.now() - Date.parse(rec.started_at) > 60_000) return;
+    const key = `coach.watchAsk.${rec.uuid}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+    speak('Training startet. Garmin gestartet?');
+  }, [rec?.uuid]);
 
   // Sprachansagen: laufende Zeitphase bestimmen, fällige Ansagen genau einmal sprechen (src/shared/voice.ts).
   const fired = useRef(new Set<string>());
@@ -262,12 +278,40 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
       if (restS) r.progress.setRestEndMs = t + restS * 1000;
     }),
     setKb: (wgt: number) => commit((r) => { r.progress.kbWeight = wgt; }),
+    setRestAdjust: (d: number) => commit((r) => {
+      if (r.progress.setRestEndMs !== null) r.progress.setRestEndMs = Math.max(Date.now() + 3000, r.progress.setRestEndMs + d * 1000);
+    }),
+    /** Anpassen im Training: gilt sofort für diese Einheit; Fortschritt bleibt gültig (Runde/Schritt begrenzt, laufende Pause angepasst). */
+    applyEdit: async (e: WorkoutEdit, alsoWorkout: boolean): Promise<string | null> => {
+      let warn: string | null = null;
+      if (alsoWorkout) {
+        try { await api.saveWorkoutContent(w.id, e); onExercisesChanged(); } catch (err) {
+          warn = `Für diese Einheit übernommen. Im Workout nicht gespeichert: ${err instanceof Error ? err.message : 'keine Verbindung'}`;
+        }
+      }
+      commit((r) => {
+        const old = r.workout_snapshot;
+        r.workout_snapshot = { ...applyEdit(old, e), name: old.name };
+        const pr = r.progress;
+        const R = r.workout_snapshot.rounds ?? 1;
+        if (pr.round > R) pr.round = R;
+        const list = stepsFor(r.workout_snapshot, names);
+        if (pr.index > list.length) pr.index = list.length;
+        // Laufende Rundenpause auf die neue Länge setzen (mindestens 3 s Rest)
+        if (pr.restEndMs !== null && pr.restStartMs !== null && old.rest_between_rounds_s !== r.workout_snapshot.rest_between_rounds_s) {
+          pr.restEndMs = Math.max(Date.now() + 3000, pr.restStartMs + (r.workout_snapshot.rest_between_rounds_s ?? 0) * 1000);
+        }
+      });
+      if (!warn) setEditOpen(false);
+      return warn;
+    },
     finish: async (fin: { rpe: number | null; rating: 'up' | 'down' | null; stars: number | null; note: string | null }) => {
       const cur = recRef.current;
       if (!cur) return;
       await finishRec(cur, fin);
-      void flushSync();
-      onExit();
+      // Erst übertragen, dann zurück: Heute zeigt so gleich „erledigt“ und neue Vorschläge (offline: gleich zurück).
+      await Promise.race([flushSync(), new Promise((r) => setTimeout(r, 4000))]);
+      (onFinished ?? onExit)();
     },
     discard: async () => {
       if (!window.confirm('Training verwerfen? Die Einträge dieses Trainings gehen verloren.')) return;
@@ -287,6 +331,7 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
         <button className="link mono" onClick={onExit} aria-label="Zurück">← ZURÜCK</button>
         <span className="run-head-right">
           <span className="mono dim">{clock(elapsed)}</span>
+          {isEditable(w) && <button className="link mono small adjust-btn" onClick={() => setEditOpen(true)}>ANPASSEN</button>}
           <button className={`mute-btn ${muted ? 'on' : ''}`} onClick={toggleMute} aria-pressed={muted}
             aria-label={muted ? 'Ton an' : 'Stumm'} title={muted ? 'Ton an' : 'Stumm'}>
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="square">
@@ -302,6 +347,13 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
         </div>
         <h1 className="display title">{w.name}</h1>
       </div>
+
+      {!watchHintOff && rec.entries.length === 0 && elapsed < 180 && (
+        <div className="watch-hint mono small" role="status">
+          <span><b>UHR GESTARTET?</b> Ohne Garmin-Aufzeichnung zählt die Belastung dort nicht. Coach zählt das Training trotzdem.</span>
+          <button className="link mono" onClick={() => setWatchHintOff(true)} aria-label="Hinweis schließen">✕</button>
+        </div>
+      )}
 
       <div className="run-body">
         {w.format === 'flow' && (
@@ -319,7 +371,7 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
             onBack={actions.guidedBack} onPause={actions.guidedPause} />
         )}
         {w.format === 'strength' && (
-          <StrengthView w={w} names={names} rec={rec} now={now} onCue={openCue} lastEntries={lastEntries} onToggle={actions.setToggle} />
+          <StrengthView w={w} names={names} rec={rec} now={now} onCue={openCue} lastEntries={lastEntries} onToggle={actions.setToggle} onRestAdjust={actions.setRestAdjust} />
         )}
       </div>
 
@@ -344,6 +396,8 @@ export function Runner({ uuid, boot, onExit, onExercisesChanged }: Props) {
           </div>
         </div>
       )}
+      {editOpen && <WorkoutEditor w={w} exercises={boot.exercises} mode="session" online={navigator.onLine}
+        onSave={actions.applyEdit} onCancel={() => setEditOpen(false)} />}
       {finishOpen && <FinishPanel onCancel={() => setFinishOpen(false)} onSave={actions.finish} />}
     </div>
   );
@@ -491,7 +545,7 @@ function GuidedView({ steps, rec, now, onCue, onDone, onSkip, onBack, onPause }:
   );
 }
 
-function StrengthView({ w, names, rec, now, onCue, lastEntries, onToggle }: any) {
+function StrengthView({ w, names, rec, now, onCue, lastEntries, onToggle, onRestAdjust }: any) {
   const p: Progress = rec.progress;
   const resting = p.setRestEndMs !== null;
   const left = resting ? Math.max(0, Math.ceil(((p.setRestEndMs ?? now) - now) / 1000)) : 0;
@@ -503,7 +557,15 @@ function StrengthView({ w, names, rec, now, onCue, lastEntries, onToggle }: any)
     setDraft((d) => ({ ...d, [key]: { ...cur, ...patch } }));
   return (
     <div className="strength">
-      {resting && <div className="rest-bar mono">PAUSE {clock(left)}</div>}
+      {resting && (
+        <div className="rest-bar mono">
+          <span>PAUSE {clock(left)}</span>
+          <span className="row-gap">
+            <button className="btn btn-small" onClick={() => onRestAdjust(-15)}>−15 S</button>
+            <button className="btn btn-small" onClick={() => onRestAdjust(15)}>+15 S</button>
+          </span>
+        </div>
+      )}
       {steps.map((s: Step) => {
         const item = w.items.find((i: any) => i.position === s.position);
         const sets = item?.sets ?? 1;

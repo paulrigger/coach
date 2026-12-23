@@ -95,6 +95,7 @@ try {
   // Fehler der App sichtbar machen (sonst nur leere Seite und Timeout)
   ctx.on('weberror', (e) => console.error('Seitenfehler:', e.error().message));
   let p = await ctx.newPage();
+  p.on('dialog', (d) => d.accept());
   await p.goto(URL);
   await p.getByText('01 / EMPFEHLUNG').waitFor();
   await shot(p, 'heute-zuhause');
@@ -111,6 +112,10 @@ try {
   await tab(p, 'WORKOUTS');
   await p.locator('.wrow-main').filter({ hasText: 'King Leonidas' }).click();
   await shot(p, 'workout-detail-flow');
+  await p.getByRole('button', { name: 'BEARBEITEN' }).click();
+  await p.locator('.sheet.editor').waitFor();
+  await shot(p, 'workout-bearbeiten');
+  await p.locator('.sheet.editor .sheet-head .link').click();
   await p.getByRole('button', { name: '← ZURÜCK' }).click();
   await p.locator('.wrow-main').filter({ hasText: 'Rudern Hoch Aerob' }).click();
   await shot(p, 'workout-detail-intervall');
@@ -150,6 +155,8 @@ try {
   await p.getByRole('button', { name: /TRAINING STARTEN/ }).click();
   await p.getByText('SATZ 1/6').waitFor();
   await shot(p, 'training-intervall', { clip: { x: 0, y: 0, width: 390, height: 640 } });
+  await p.getByRole('button', { name: 'VERWERFEN' }).click();
+
   await ctx.close();
 
   // Unterwegs (fremde IP): Dabei-Auswahl, danach Vorschläge
@@ -163,6 +170,35 @@ try {
   await p.getByRole('button', { name: /VORSCHLÄGE ZEIGEN/ }).click();
   await p.getByText('01 / EMPFEHLUNG').waitFor();
   await shot(p, 'heute-unterwegs-vorschlaege');
+  await ctx.close();
+
+  // Zuletzt (danach ist heute „erledigt“): zuhause, neues Kontext
+  ctx = await ctxFor();
+  p = await ctx.newPage();
+  p.on('dialog', (d) => d.accept());
+  await p.goto(URL);
+  await p.getByText('01 / EMPFEHLUNG').waitFor();
+  // Training King Leonidas: Uhr-Hinweis, Anpassen im Training, Beenden → Heute „erledigt“ (ohne Uhr), weitere Vorschläge aufgeklappt
+  await tab(p, 'WORKOUTS');
+  await p.locator('.wrow-main').filter({ hasText: 'King Leonidas' }).click();
+  await p.getByRole('button', { name: /TRAINING STARTEN/ }).click();
+  await p.locator('.watch-hint').waitFor();
+  await shot(p, 'training-uhr-hinweis', { clip: { x: 0, y: 0, width: 390, height: 520 } });
+  await p.getByRole('button', { name: 'ANPASSEN' }).click();
+  await p.locator('.sheet.editor').waitFor();
+  await p.getByRole('button', { name: 'PAUSE NACH JEDER RUNDE weniger' }).click();
+  await shot(p, 'training-anpassen');
+  await p.getByRole('button', { name: 'FÜR DIESE EINHEIT ÜBERNEHMEN' }).click();
+  await p.getByRole('button', { name: 'TRAINING BEENDEN' }).click();
+  await p.getByRole('button', { name: '8', exact: true }).click();
+  await p.getByRole('button', { name: '4 von 5 Sternen' }).click();
+  await p.getByRole('button', { name: 'TRAINING SPEICHERN' }).click();
+  await p.locator('.done-card').waitFor();
+  await sleep(700);
+  await shot(p, 'heute-erledigt');
+  await p.locator('.more-toggle').click();
+  await p.locator('.more-toggle').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await shot(p, 'heute-erledigt-noch-was');
   await ctx.close();
 
   await browser.close();

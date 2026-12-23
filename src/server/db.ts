@@ -165,9 +165,14 @@ function migrateColumns(db: Db) {
     for (const w of SEED_ROWING) if (w.hint) upd.run(w.hint, w.name);
   }
   if (!cols('sessions').includes('stars')) db.exec('ALTER TABLE sessions ADD COLUMN stars INTEGER');
+  // Notizen-Job (Claude, täglich): Notiz bearbeitet am, und was daraus wurde (kurz, für Paul im Verlauf).
+  if (!cols('sessions').includes('note_handled_at')) db.exec('ALTER TABLE sessions ADD COLUMN note_handled_at TEXT');
+  if (!cols('sessions').includes('note_result')) db.exec('ALTER TABLE sessions ADD COLUMN note_result TEXT');
   if (!cols('equipment').includes('portable')) db.exec('ALTER TABLE equipment ADD COLUMN portable INTEGER');
   // Gelöschte Workouts: ausgeblendet, Zeile bleibt (Verlauf und spätere Syncs verweisen darauf).
   if (!cols('workouts').includes('deleted_at')) db.exec('ALTER TABLE workouts ADD COLUMN deleted_at TEXT');
+  // Von Paul in der App geändert: spätere Seed-Migrationen fassen solche Workouts nicht mehr an.
+  if (!cols('workouts').includes('edited_at')) db.exec('ALTER TABLE workouts ADD COLUMN edited_at TEXT');
   if (!cols('workouts').includes('runs_on')) {
     db.exec('ALTER TABLE workouts ADD COLUMN runs_on TEXT');
     // Bestehende Rudereinheiten mit SmartRow-Hinweis laufen in SmartRow.

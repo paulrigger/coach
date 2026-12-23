@@ -88,11 +88,12 @@ test('sync is idempotent: sending the same session twice creates it and its entr
   assert.equal(entries.n, 3);
 });
 
-test('a finished session counts as hard when RPE >= 8 and blocks hard suggestions for 24 h', async () => {
+test('a finished session counts as hard when RPE >= 8 and blocks hard suggestions (same day: only easy)', async () => {
   const hdr = { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' };
   const r = await app.inject({ method: 'GET', url: '/api/suggestions?location=home&reroll=1', headers: hdr });
   const body = r.json();
-  assert.equal(body.level, 'moderate');
+  // Die harte Einheit liegt am selben Tag: danach nur noch locker (ab morgen gilt wieder die 24-h-Regel: mittel).
+  assert.equal(body.level, 'easy');
   assert.ok(body.cards.every((c: any) => !(c.highlighted && c.workout?.intensity === 'hard')));
 });
 
@@ -160,6 +161,10 @@ test('away: only workouts for what I carry; home equipment like the rower never 
   const kb = b.equipment.find((e) => e.name === 'Kettlebells')!.id;
   const hdr = { cookie: cookie(), 'x-forwarded-for': '1.2.3.4' };
   const get = async (carry: number[]) => (await app.inject({ method: 'GET', url: `/api/suggestions?location=away&reroll=1&carry=${carry.join(',')}`, headers: hdr })).json();
+  // Ohne „heute schon trainiert“ (frühere Tests haben eine harte Einheit von heute angelegt): Sessions kurz auf vorgestern.
+  const shift = (d: number) => db.prepare(`UPDATE sessions SET started_at = strftime('%Y-%m-%dT%H:%M:%fZ', started_at, '${d} days'), finished_at = strftime('%Y-%m-%dT%H:%M:%fZ', finished_at, '${d} days')`).run();
+  shift(-3);
+  try {
   const none = await get([]);
   assert.ok(none.cards.every((c: any) => c.workout.equipment_ids.length === 0));
   const basis = b.workouts.find((w) => w.name === 'KB Basis')!.id;
@@ -173,6 +178,7 @@ test('away: only workouts for what I carry; home equipment like the rower never 
   assert.ok(run.cards.every((c: any) => c.workout.runs_on !== 'garmin'));
   const bad = await app.inject({ method: 'GET', url: '/api/suggestions?location=away&carry=abc', headers: hdr });
   assert.equal(bad.statusCode, 400);
+  } finally { shift(3); }
 });
 
 test('equipment edit: location and portable change, bad values rejected', async () => {

@@ -3,7 +3,8 @@ import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import type { Db } from './db.ts';
 import { registerAuth, type AuthConfig } from './auth.ts';
-import { lastEntries, listGarminOnly, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout, deleteSession } from './service.ts';
+import { lastEntries, listGarminOnly, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout, deleteSession, updateWorkoutContent } from './service.ts';
+import type { WorkoutEdit } from '../shared/edit.ts';
 import { refreshGarmin } from './garmin.ts';
 import { buildPayload, isBikeWorkout, mywhooshConfigured, uploadToMyWhoosh } from './mywhoosh.ts';
 import { getWeather } from './weather.ts';
@@ -87,6 +88,14 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
     const r = db.prepare('UPDATE workouts SET status = ? WHERE id = ? AND deleted_at IS NULL').run(String(status), Number(req.params.id));
     if (r.changes === 0) return reply.code(404).send({ error: 'not found' });
     return { ok: true };
+  });
+
+  // Inhalt ändern (Editor in der App): Name, Runden, Pausen, Übungen. Verlauf bleibt unberührt.
+  app.put<{ Params: { id: string }; Body: WorkoutEdit }>('/api/workouts/:id/content', async (req, reply) => {
+    const r = updateWorkoutContent(db, Number(req.params.id), req.body);
+    if (r.notFound) return reply.code(404).send({ error: 'not found' });
+    if (!r.ok) return reply.code(400).send({ error: r.errors.join(' · '), errors: r.errors });
+    return { ok: true, workout: loadBootstrap(db).workouts.find((w) => w.id === Number(req.params.id)) };
   });
 
   // Löschen (nur in der App, kein MCP-Werkzeug): Verlauf bleibt erhalten.

@@ -37,3 +37,34 @@ test('kein Lösch-Werkzeug im Katalog', () => {
   const names = mcpTools(db).map((t) => t.name);
   assert.ok(!names.some((n) => /delete|remove|lösch/i.test(n)));
 });
+
+test('update_workout: Notiz umsetzen (Rundenpause, Wiederholungen), Prüfung wie in der App, Geräte-Workouts gesperrt', () => {
+  const before = tool('get_workout').run({ name: 'King Leonidas' }) as any;
+  const items = before.items.map((it: any, i: number) => (i === 0 ? { ...it, reps: 6 } : it));
+  const r = tool('update_workout').run({ name: 'king leonidas', rest_between_rounds_s: 105, items }) as any;
+  assert.equal(r.ok, true);
+  const after = tool('get_workout').run({ name: 'King Leonidas' }) as any;
+  assert.equal(after.rest_between_rounds_s, 105);
+  assert.equal(after.items[0].reps, 6);
+  assert.equal(after.status, before.status);
+  assert.throws(() => tool('update_workout').run({ name: 'King Leonidas', rounds: 0 }), /Runden: 1 bis 20/);
+  assert.throws(() => tool('update_workout').run({ name: 'King Leonidas', items: [{ exercise: 'Gibt es nicht', reps: 5 }] }), /gibt es nicht/);
+  assert.throws(() => tool('update_workout').run({ name: 'Laufen', new_name: 'Laufen lang' }), /Gerät/);
+});
+
+test('get_sessions open_notes + mark_note_handled: jede Notiz genau einmal', async () => {
+  const { syncSessions, loadBootstrap } = await import('./service.ts');
+  const w = loadBootstrap(db).workouts.find((x) => x.name === 'King Leonidas')!;
+  const t = new Date(Date.now() - 3600_000).toISOString();
+  syncSessions(db, [
+    { uuid: 'n1', workout_id: w.id, workout_snapshot: w, started_at: t, finished_at: new Date().toISOString(), rpe: 7, rating: null, stars: 4, note: 'Pause kürzer, 1:45 reicht', entries: [] },
+    { uuid: 'n2', workout_id: w.id, workout_snapshot: w, started_at: t, finished_at: new Date().toISOString(), rpe: 7, rating: null, stars: 4, note: null, entries: [] },
+  ]);
+  const open = tool('get_sessions').run({ days: 2, open_notes: true }) as any[];
+  assert.deepEqual(open.map((s) => s.uuid), ['n1']);
+  tool('mark_note_handled').run({ uuid: 'n1', result: 'King Leonidas: Rundenpause 2:00 → 1:45' });
+  assert.deepEqual(tool('get_sessions').run({ days: 2, open_notes: true }), []);
+  const all = tool('get_sessions').run({ days: 2 }) as any[];
+  assert.equal(all.find((s) => s.uuid === 'n1').note_result, 'King Leonidas: Rundenpause 2:00 → 1:45');
+  assert.throws(() => tool('mark_note_handled').run({ uuid: 'n2', result: 'x' }), /Keine Einheit/);
+});

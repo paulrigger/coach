@@ -336,3 +336,64 @@ textarea { resize: vertical; }
 .plan-item { color: var(--text-secondary); }
 .group-head { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; text-align: left; }
 .group-head.sub { padding-left: 24px; }
+
+/* Workout-Editor (Sheet auf Papier) */
+.sheet.editor { max-height: 94dvh; gap: 14px; }
+.ed-label { opacity: 0.65; letter-spacing: 0.06em; }
+.ed-name { display: flex; flex-direction: column; gap: 4px; }
+.ed-text { width: 100%; min-height: 48px; padding: 8px 10px; border: 1px solid var(--border-on-paper); font-size: 20px; }
+.ed-top { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; border-bottom: 1px solid var(--border-on-paper); padding-bottom: 12px; }
+.ed-est { margin-left: auto; font-weight: 700; }
+.ed-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ed-item { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--border-on-paper); }
+.ed-item-head { display: flex; align-items: center; gap: 10px; }
+.ed-item-name { font-size: 20px; flex: 1; }
+.ed-item-tools { display: flex; gap: 4px; }
+.ed-kind { display: flex; gap: 6px; }
+.ed-kind .chip { min-height: 40px; font-size: 12px; flex: 1; }
+.ed-grid { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.ed-field { display: flex; flex-direction: column; gap: 4px; }
+.ed-stepper { display: flex; align-items: stretch; border: 1px solid var(--border-on-paper); }
+.ed-stepper .step, .ed-item-tools .step { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; }
+.ed-item-tools .step { border: 1px solid var(--border-on-paper); font-size: 16px; }
+.ed-val { width: 76px; min-height: 44px; text-align: center; display: flex; align-items: center; justify-content: center; border: 0; border-left: 1px solid var(--border-on-paper); border-right: 1px solid var(--border-on-paper); font-size: 18px; font-weight: 700; }
+.ed-unit { opacity: 0.65; }
+.ed-note { width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--border-on-paper); }
+.ed-add { display: flex; flex-direction: column; gap: 10px; }
+.ed-found { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-found .chip { font-family: var(--font-ui); font-weight: 600; font-size: 14px; }
+.ed-errors { margin: 0; padding: 8px 10px 8px 24px; border-left: 3px solid var(--status-error); color: var(--status-error); }
+.ed-msg { border-left: 3px solid var(--status-warn); padding-left: 8px; }
+.ed-also { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.ed-also input { width: 22px; height: 22px; accent-color: var(--text-on-paper); }
+
+/* Training: Anpassen, Uhr-Hinweis, Pause im Kraftformat */
+.adjust-btn { min-height: 44px; padding: 0 6px; letter-spacing: 0.06em; }
+.watch-hint { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; margin: 0 16px 8px; padding: 10px 12px; border: 1px solid var(--status-warn); color: var(--text-primary); }
+.watch-hint b { color: var(--status-warn); }
+.watch-hint .link { min-width: 32px; min-height: 32px; }
+.rest-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rest-bar .btn { border-color: var(--text-on-paper); color: var(--text-on-paper); min-height: 40px; }
+
+/* Heute: erledigt */
+.done-card { margin: 16px 0 0; padding: 18px 16px 16px; background: var(--bg-paper); color: var(--text-on-paper); display: flex; flex-direction: column; gap: 14px; }
+.done-top { display: flex; gap: 14px; align-items: center; }
+.done-check { flex: none; color: var(--text-on-paper); }
+.done-tick { stroke-dasharray: 48; stroke-dashoffset: 0; animation: done-draw 520ms ease-out 120ms both; }
+@keyframes done-draw { from { stroke-dashoffset: 48; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .done-tick { animation: none; } }
+.done-head { display: flex; flex-direction: column; gap: 2px; }
+.done-head .label { color: rgba(10, 10, 10, 0.6); }
+.done-pat { font-size: 34px; line-height: 1.02; }
+.done-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border-on-paper); padding-top: 12px; }
+.done-row { display: flex; flex-direction: column; gap: 2px; border-left: 6px solid; padding-left: 10px; }
+.done-name { font-size: 22px; }
+.done-watch.ok { opacity: 0.65; }
+.done-watch.no { font-weight: 700; }
+.done-note { margin: 0; font-size: 14px; border-top: 1px solid var(--border-on-paper); padding-top: 10px; }
+.more-toggle { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 2px 12px; width: 100%; padding: 14px 16px; border-bottom: 1px solid var(--border-hairline); min-height: 64px; }
+.more-toggle .panel-toggle { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 22px; }
+.hrow-note { color: var(--text-primary); font-style: italic; }
+.hrow-result { color: var(--accent-mobility); }
+.done-card .done-note, .done-card .small { color: var(--text-on-paper); }
+.done-card .done-note { text-align: left; }

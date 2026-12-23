@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Bootstrap, Workout } from '../../../src/shared/types.ts';
-import { api, type Suggestion, type WeatherInfo } from '../lib/api.ts';
+import { api, type DoneToday, type Suggestion, type WeatherInfo } from '../lib/api.ts';
 import { confirmCarry, loadPlace, setManual, type PlaceState } from '../lib/place.ts';
 import { isPortable } from '../../../src/shared/place.ts';
 import type { DayLocation } from '../../../src/shared/types.ts';
@@ -138,6 +138,56 @@ function metaText(w: Workout, wx: WeatherInfo | null, withCat = true): string {
   return light ? `${base} · LICHT BIS ${light}` : base;
 }
 
+const PATS = ['Haken dran.', 'Sauber erledigt.', 'Stark gemacht.', 'Das zählt.', 'Erledigt. Gut so.', 'Wieder einer mehr.'];
+const CAT_VAR: Record<string, string> = {
+  kettlebell: 'var(--accent-kettlebell)', hyrox: 'var(--accent-hyrox)', cardio: 'var(--accent-cardio)', mobility: 'var(--accent-mobility)',
+  strength: 'var(--accent-strength)', bodyweight: 'var(--accent-bodyweight)', rowing: 'var(--accent-rowing)',
+};
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' });
+
+/** Heute erledigt: Schulterklopfen im CD (Papierfläche, gezeichneter Haken), was gemacht wurde, und ob die Uhr mitlief. */
+function DoneCard({ done }: { done: DoneToday[] }) {
+  const day = Math.floor(Date.now() / 86_400_000);
+  const pat = PATS[(day + done.length) % PATS.length];
+  const minutes = done.reduce((a, d) => a + d.minutes, 0);
+  const noWatch = done.filter((d) => !d.withWatch);
+  return (
+    <section className="done-card" aria-label="Heute erledigt">
+      <div className="done-top">
+        <svg className="done-check" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="53" height="53" fill="none" stroke="currentColor" strokeWidth="3" />
+          <path className="done-tick" d="M14 29 L24 39 L43 18" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="square" />
+        </svg>
+        <span className="done-head">
+          <span className="mono label">HEUTE ERLEDIGT{done.length > 1 ? ` · ${done.length} TRAININGS` : ''} · {minutes} MIN</span>
+          <span className="display done-pat">{pat}</span>
+        </span>
+      </div>
+      <ul className="done-list">
+        {done.map((d) => (
+          <li key={d.uuid} className="done-row" style={{ borderLeftColor: CAT_VAR[d.category] ?? 'var(--text-on-paper)' }}>
+            <span className="display done-name">{d.name}</span>
+            <span className="mono small">
+              {[`${hhmm(d.started_at)}–${hhmm(d.finished_at)}`, `${d.minutes} MIN`, d.rpe !== null ? `RPE ${d.rpe}` : null,
+                d.stars ? '★'.repeat(d.stars) : null, d.hard ? 'HART' : null].filter(Boolean).join(' · ')}
+            </span>
+            <span className={`mono small done-watch ${d.withWatch ? 'ok' : 'no'}`}>
+              {d.withWatch ? `MIT UHR${d.avg_hr ? ` · Ø ${d.avg_hr} BPM` : ''}` : 'OHNE UHR AUFGEZEICHNET'}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {noWatch.length > 0 && (
+        <p className="done-note small">
+          {noWatch.length === 1 ? 'Dieses Training fehlt' : 'Diese Trainings fehlen'} in der Garmin-Belastung (Belastungsfokus, Erholungszeit).
+          Coach rechnet {noWatch.length === 1 ? 'es' : 'sie'} trotzdem ein: {noWatch.some((d) => d.hard) ? 'zählt als harte Einheit, ' : ''}
+          {noWatch.length === 1 ? 'das Workout kommt' : 'die Workouts kommen'} nicht gleich wieder dran, und die nächsten Vorschläge sind kleiner.
+        </p>
+      )}
+    </section>
+  );
+}
+
 const LOC_LABEL: Record<DayLocation, string> = { home: 'ZUHAUSE', away: 'UNTERWEGS', studio: 'STUDIO' };
 
 /** Ort umschalten. Unter dem Umschalter steht, woher der Ort kommt (Heimnetz erkannt oder von Hand). */
@@ -195,6 +245,7 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [place, setPlace] = useState<PlaceState | null>(null);
+  const [more, setMore] = useState(false);
 
   // Unterwegs erst nach der Dabei-Auswahl Vorschläge holen.
   const needsCarry = (p: PlaceState) => p.location === 'away' && !p.carryConfirmed;
@@ -232,6 +283,8 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
   };
   const editCarry = () => { setPlace({ ...place!, carryConfirmed: false }); setS(null); };
 
+  const done = s?.done ?? [];
+  const showCards = done.length === 0 || more;
   const highlight = s?.cards.find((c) => c.highlighted);
   const others = s?.cards.filter((c) => !c.highlighted) ?? [];
   const cardWorkout = (c: { workout: Workout | null }) => c.workout;
@@ -255,19 +308,28 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
 
       {err && <p className="pad mono small warn">{err}</p>}
 
-      {s && s.cards.length === 0 && (
+      {done.length > 0 && <DoneCard done={done} />}
+      {done.length > 0 && s && s.cards.length > 0 && (
+        <button className="more-toggle" onClick={() => setMore(!more)} aria-expanded={more}>
+          <span className="mono label">NOCH WAS KLEINES?</span>
+          <span className="mono small dim">{s.level === 'easy' || s.level === 'pause' ? 'NUR NOCH LOCKER' : 'HÖCHSTENS MITTEL'} · {s.cards.length} VORSCHLÄGE</span>
+          <span className="panel-toggle mono">{more ? '−' : '+'}</span>
+        </button>
+      )}
+
+      {s && s.cards.length === 0 && done.length === 0 && (
         <p className="pad">{place?.location === 'away'
           ? 'Unterwegs passt nichts. Wähle mehr unter „Dabei“, oder aktiviere unter Workouts eine Einheit mit Eigengewicht.'
           : 'Heute passt nichts. Prüfe die Geräte unter Einstellungen, oder lege einen Entwurf unter Workouts „Neu“ aktiv.'}</p>
       )}
 
-      {s && s.level === 'pause' && (
+      {s && s.level === 'pause' && done.length === 0 && (
         <p className="pad mono small">{s.reason}. Heute keine harte Einheit.</p>
       )}
 
-      {highlight && cardWorkout(highlight) && (
+      {showCards && highlight && cardWorkout(highlight) && (
         <button className="hero" onClick={() => open(highlight.workout!)}>
-          <span className="mono label hero-label">01 / EMPFEHLUNG</span>
+          <span className="mono label hero-label">01 / {done.length ? 'NOCH DRIN' : 'EMPFEHLUNG'}</span>
           <span className="display hero-title">{highlight.workout!.name}</span>
           {highlight.workout!.runs_on && <span className="mono runs-on">{RUNS_ON_LABEL[highlight.workout!.runs_on]}</span>}
           <span className="hero-foot mono">
@@ -283,7 +345,7 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
       )}
 
 
-      <div className="alts">
+      {showCards && <div className="alts">
         {others.map((c, i) => {
           const w = cardWorkout(c);
           if (!w) return null;
@@ -303,9 +365,9 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
             </button>
           );
         })}
-      </div>
+      </div>}
 
-      {s && <button className="link mono reroll" onClick={() => load(true)} disabled={busy}>↻ ANDERE VORSCHLÄGE</button>}
+      {s && showCards && <button className="link mono reroll" onClick={() => load(true)} disabled={busy}>↻ ANDERE VORSCHLÄGE</button>}
     </div>
   );
 }

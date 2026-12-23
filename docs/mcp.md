@@ -11,15 +11,18 @@ Code: `src/server/mcp.ts`, Tests: `src/server/mcp.test.ts`. Format der Pakete: `
 | `get_workout` | lesen | ein Workout mit allen Schritten (`name`) |
 | `get_exercises` | lesen | Übungen mit Ort, Geräten, Stichworten; Standard nur aus aktiven/Entwurf-Workouts, `all: true` für alle |
 | `get_equipment` | lesen | Geräte mit Art, Standort, aktiv, mitnehmbar, Gewichten |
-| `get_sessions` | lesen | Verlauf der letzten `days` Tage (Standard 30): Workout, Dauer, RPE, Sterne (1–5), Daumen, Notiz |
+| `get_sessions` | lesen | Verlauf der letzten `days` Tage (Standard 30): `uuid`, Workout, Dauer, RPE, Sterne (1–5), Daumen, Notiz, `note_handled`, `note_result`. `open_notes: true` = nur abgeschlossene Einheiten mit unbearbeiteter Notiz |
 | `get_progress` | lesen | Fortschritt je Übung: Sätze, beste und Gesamtwiederholungen, Gewicht, Zeit je Trainingstag; erste und letzte Sitzung (`days`, `exercise`) |
 | `get_plans` | lesen | Pläne mit Zeitraum, Status, Workouts |
 | `check_import` | lesen | Paket prüfen, ohne zu speichern |
 | `create_exercise` | anlegen | `name`, `location`, optional `equipment`, `cues`, `mistakes`, `summary`, `unilateral`; sofort in der Übungsliste (Übungen haben keinen Entwurfsstatus), vorhandene Namen werden abgelehnt |
 | `create_workout` | anlegen | `workout` (+ optional neue `exercises`) als **Entwurf** |
+| `update_workout` | ändern | bestehendes Workout (`name`): `new_name`, `rounds`, `rest_between_rounds_s`, `items` (ganze Liste im Format von `get_workout`). Gleiche Prüfung wie der Editor; Geräte-Workouts gesperrt; Status und Verlauf bleiben |
+| `mark_note_handled` | markieren | Notiz einer Einheit (`uuid`) als bearbeitet, mit `result` (ein Satz für Paul, steht im Verlauf) |
 | `create_plan` | anlegen | `plan` (+ optional `workouts`, `exercises`) als **Entwurf**. Mit `valid_from` wird er automatisch aktiv, sobald der Zeitraum beginnt; ein aktiver Plan mit vorbeigegangenem `valid_to` wird pausiert. Von Hand pausierte Pläne bleiben pausiert. |
 
-Kein Lösch-, Aktivier- oder Änderungswerkzeug. Übernehmen, Aktivieren und Pausieren macht Paul in der App.
+Kein Lösch- oder Aktivierwerkzeug. Übernehmen, Aktivieren, Pausieren und Löschen macht Paul in der App.
+`update_workout` ändert nur Inhalte (Zahlen, Übungen, Name), für den täglichen Notizen-Job.
 Die Grundidee wird beim Anlegen geprüft (siehe Austauschformat); Verstöße kommen als Werkzeugfehler zurück, gespeichert wird dann nichts.
 
 ## Beispielaufrufe
@@ -75,3 +78,15 @@ Verlauf: `{ "name": "get_sessions", "arguments": { "days": 60 } }`
 >    Keine Läufe oder Ausfahrten mit Vorgaben, kein Rudern ohne exaktes SmartRow-Preset, keine Intervalle für Garmin oder MyWhoosh.
 > 6. Jedes Workout zuerst mit `check_import` prüfen, dann mit `create_workout` als Entwurf anlegen.
 > 7. Zum Schluss kurz berichten: neue Entwürfe mit einem Satz je Workout, und pro neuem Workout höchstens ein altes, das Paul pausieren könnte (mit Grund).
+
+## Prompt für den Notizen-Job (geplanter Task in Claude, täglich am Abend)
+
+> Coach-Notizen-Job. Nutze den Connector Paulrigger_MCP (coach-mcp).
+> 1. `get_sessions` mit `days: 14` und `open_notes: true`. Keine offenen Notizen: kurz „Keine neuen Notizen“ melden und Ende.
+> 2. Je Notiz entscheiden, ob sie eine Änderung am Workout verlangt (Pause, Wiederholungen, Dauer, Runden, Gewicht, Übung tauschen,
+>    Hinweis zur Ausführung als Notiz an der Übung). Reine Kommentare („war anstrengend“) ändern nichts.
+> 3. Für Änderungen: `get_workout` lesen, nur das Verlangte ändern, mit `update_workout` speichern (ganze `items`-Liste zurückgeben).
+>    Neue Übungen nur, wenn die Notiz sie klar nennt (`get_exercises`, sonst `create_exercise`). Geräte-Workouts (Garmin, Ausfahrt, SmartRow) nicht ändern.
+>    Mehrdeutiges oder Größeres (neues Workout, Plan) nicht umsetzen, sondern im Ergebnis als Vorschlag nennen.
+> 4. Jede bearbeitete Notiz mit `mark_note_handled` abschließen, `result` als ein Satz für Paul (vorher → nachher, oder „nichts geändert: …“).
+> 5. Bericht: je Notiz eine Zeile, was geändert wurde.
