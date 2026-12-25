@@ -110,3 +110,19 @@ test('emom-ruecken-v1: Rücken EMOM aktiv, 20 min, neue Übungen angelegt, einma
   assert.ok(w[0].equipment_ids.length > 0);
   done();
 });
+
+test('doneToday: Uhr-Aktivität von heute ohne Coach-Einheit erscheint, Zuordnung zu einer Session nicht doppelt', () => {
+  const { db, done } = fresh();
+  const now = new Date();
+  // Garmin-Startzeit als Wiener Ortszeit „YYYY-MM-DD HH:MM:SS“
+  const wall = new Date(now.getTime() - 60 * 60_000).toLocaleString('sv-SE', { timeZone: 'Europe/Vienna' });
+  db.prepare('INSERT INTO garmin_activities (id, type, name, start, duration_s, avg_hr, max_hr, raw_json) VALUES (?, ?, ?, ?, ?, ?, NULL, \'{}\')')
+    .run('w1', 'strength_training', 'Kraft', wall.replace(',', ''), 3000, 130);
+  const d = doneToday(db, now);
+  assert.equal(d.length, 1);
+  assert.equal(d[0].name, 'Kraft');
+  assert.equal(d[0].withWatch, true);
+  assert.equal(d[0].minutes, 50);
+  assert.equal(d[0].workout_id, 0);
+  done();
+});

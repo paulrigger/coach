@@ -323,13 +323,14 @@ export interface DoneToday {
   started_at: string; finished_at: string; minutes: number; rpe: number | null; stars: number | null;
   withWatch: boolean; avg_hr: number | null; hard: boolean;
 }
+/** Heute erledigt: Coach-Trainings plus Uhr-Aktivitäten von heute ohne Coach-Einheit (z. B. Krafttraining im Studio). */
 export function doneToday(db: Db, now = new Date()): DoneToday[] {
   const today = vienna(now);
-  return (db.prepare(`SELECT s.uuid, s.workout_id, s.workout_snapshot, s.started_at, s.finished_at, s.rpe, s.stars, s.garmin_activity_id, g.avg_hr
+  const coach = (db.prepare(`SELECT s.uuid, s.workout_id, s.workout_snapshot, s.started_at, s.finished_at, s.rpe, s.stars, s.garmin_activity_id, g.avg_hr
       FROM sessions s LEFT JOIN garmin_activities g ON g.id = s.garmin_activity_id
       WHERE s.finished_at IS NOT NULL ORDER BY s.finished_at DESC LIMIT 20`).all() as any[])
     .filter((r) => vienna(new Date(r.finished_at)) === today)
-    .map((r) => {
+    .map((r): DoneToday => {
       const w = parseJson<Partial<Workout>>(r.workout_snapshot, {});
       const hard = isHardSession({ rpe: r.rpe, avgHr: r.avg_hr ?? null }) || (r.rpe === null && w.intensity === 'hard');
       return {
@@ -339,6 +340,21 @@ export function doneToday(db: Db, now = new Date()): DoneToday[] {
         rpe: r.rpe, stars: r.stars ?? null, withWatch: r.garmin_activity_id != null, avg_hr: r.avg_hr ?? null, hard,
       };
     });
+  const watchOnly = (db.prepare(`SELECT g.id, g.type, g.name, g.start, g.duration_s, g.avg_hr FROM garmin_activities g
+      WHERE g.id NOT IN (SELECT garmin_activity_id FROM sessions WHERE garmin_activity_id IS NOT NULL)
+      ORDER BY g.start DESC LIMIT 30`).all() as any[])
+    .filter((g) => g.start && vienna(new Date(garminStartMs(g.start))) === today)
+    .map((g): DoneToday => {
+      const startMs = garminStartMs(g.start);
+      const dur = Math.max(1, Math.round((g.duration_s ?? 0) / 60));
+      return {
+        uuid: `garmin-${g.id}`, workout_id: 0, name: activityLabel(g.type, g.name), category: '', intensity: 'moderate',
+        started_at: new Date(startMs).toISOString(), finished_at: new Date(startMs + dur * 60_000).toISOString(),
+        minutes: dur, rpe: null, stars: null, withWatch: true, avg_hr: g.avg_hr ?? null,
+        hard: isHardSession({ rpe: null, avgHr: g.avg_hr ?? null }),
+      };
+    });
+  return [...coach, ...watchOnly];
 }
 
 /** Notizen-Job: Notiz einer Einheit als bearbeitet markieren, mit kurzem Ergebnis für Paul. false = keine Einheit mit Notiz. */
