@@ -16,8 +16,9 @@ export const audioPrefs = {
 
 // Safari Audio Session API. Die Session wird nur für die Dauer einer Ansage gehalten:
 // - in Ruhe 'ambient': mischt sich mit Spotify, unterbricht nichts;
-// - während Ansage/Ton je nach Einstellung 'transient' (Musik wird leiser, folgt dem Stumm-Schalter)
+// - während Ansage/Ton je nach Einstellung 'ambient' (Musik läuft weiter, folgt dem Stumm-Schalter)
 //   oder 'playback' (Musik pausiert, Ansage auch bei stummem iPhone).
+// 'transient' wird nicht mehr verwendet: iOS pausierte damit Spotify und spielte es danach nicht weiter.
 // Danach zurück auf 'ambient' und AudioContext anhalten: erst dann gibt iOS die Session frei und
 // Spotify spielt weiter. (Vorher hielt das Training 'playback' durchgehend, Spotify blieb pausiert.)
 export type MusicMode = 'duck' | 'pause';
@@ -44,7 +45,7 @@ let beepUntil = 0;
 /** Session für eine Ansage oder einen Ton übernehmen. */
 function holdAudio() {
   clearTimeout(releaseTimer);
-  setSessionType(trainingAudio && musicPref.mode === 'pause' ? 'playback' : 'transient');
+  setSessionType(trainingAudio && musicPref.mode === 'pause' ? 'playback' : 'ambient');
 }
 
 /** Freigeben, sobald weder gesprochen noch gepiept wird (kurze Nachlaufzeit gegen Flattern zwischen Ansagen). */
