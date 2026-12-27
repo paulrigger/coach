@@ -122,7 +122,7 @@ textarea { resize: vertical; }
 .detail { padding: 16px; gap: 6px; }
 
 /* Lauf */
-.runner { height: 100dvh; }
+.runner { height: 100dvh; box-sizing: border-box; padding-top: env(safe-area-inset-top); }
 .run-action { position: sticky; bottom: 0; z-index: 2; background: var(--bg-canvas); padding: 8px 0 12px; display: flex; flex-direction: column; gap: 8px; }
 .run-head { display: flex; justify-content: space-between; align-items: center; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--border-hairline); }
 .run-title { padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
