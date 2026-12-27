@@ -13,6 +13,8 @@ export interface DetailEntry {
 
 export interface DetailStation {
   name: string;
+  /** Ziel aus dem Workout (z. B. „500 m“, „20“, „1 min“), leer wenn keins. */
+  target: string | null;
   reps: number | null;
   weightKg: number | null;
   durationS: number | null;
@@ -66,7 +68,7 @@ export interface SessionDetail {
 }
 
 /** Einträge zu Runden gruppieren. Eine Pause (kind 'rest') gehört zur Runde, die danach kommt. */
-export function groupRounds(entries: DetailEntry[], names: (position: number | null) => string): DetailRound[] {
+export function groupRounds(entries: DetailEntry[], label: (position: number | null) => { name: string; target: string | null }): DetailRound[] {
   const byRound = new Map<number, DetailRound>();
   const get = (r: number) => {
     let x = byRound.get(r);
@@ -80,8 +82,9 @@ export function groupRounds(entries: DetailEntry[], names: (position: number | n
       continue;
     }
     const round = get(r);
+    const l = label(e.item_position);
     round.stations.push({
-      name: names(e.item_position), reps: e.reps, weightKg: e.weight_kg,
+      name: l.name, target: l.target, reps: e.reps, weightKg: e.weight_kg,
       durationS: e.duration_s !== null ? Math.round(e.duration_s) : null, completedAt: e.completed_at,
     });
     round.workS += e.duration_s ?? 0;

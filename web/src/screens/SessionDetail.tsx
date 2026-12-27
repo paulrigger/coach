@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api } from '../lib/api.ts';
 import { clock, fmtDateTime } from '../lib/util.ts';
 import type { SessionDetail as Detail } from '../../../src/shared/detail.ts';
@@ -60,25 +60,51 @@ export function SessionDetail({ uuid, onBack }: { uuid: string; onBack: () => vo
         <section className="detail-block">
           <h3 className="mono label">SÄTZE</h3>
           {d.rounds.length === 0 && <p className="dim small">Keine Sätze gespeichert.</p>}
-          {d.rounds.map((r) => (
-            <div key={r.round} className="detail-round">
-              <div className="mono small dim">
-                RUNDE {r.round}{r.pauseBeforeS ? ` · PAUSE DAVOR ${clock(r.pauseBeforeS)}` : ''}
-                {r.workS ? ` · ARBEIT ${clock(r.workS)}` : ''}{r.reps ? ` · ${r.reps} WDH` : ''}
-              </div>
-              {r.stations.map((s, i) => (
-                <div key={i} className="detail-station">
-                  <span className="display">{s.name}</span>
-                  <span className="mono small">
-                    {[s.reps ? `${s.reps} WDH` : null, s.weightKg ? `${s.weightKg} kg` : null, s.durationS ? clock(s.durationS) : null]
-                      .filter(Boolean).join(' · ') || '–'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ))}
+          {d.rounds.length > 0 && <Sets rounds={d.rounds} />}
+          {d.rounds.some((r) => r.stations.some((s) => / m$/.test(s.target ?? ''))) && (
+            <p className="mono small dim">Gemessen werden Zeit und Wiederholungen. Gerudert wurden Meter nicht erfasst, das Ziel steht bei der Übung.</p>
+          )}
         </section>
       </>}
+    </div>
+  );
+}
+
+/** Runden nebeneinander: Übungen in Zeilen, je Runde eine Spalte, unten Arbeit, Pause und Wiederholungen. */
+function Sets({ rounds }: { rounds: Detail['rounds'] }) {
+  const count = Math.max(...rounds.map((r) => r.stations.length));
+  const rowsIdx = Array.from({ length: count }, (_, i) => i);
+  const nameAt = (i: number) => rounds.map((r) => r.stations[i]).find(Boolean);
+  const grid = { gridTemplateColumns: `minmax(0, 1.5fr) repeat(${rounds.length}, minmax(0, 1fr))` };
+  return (
+    <div className="sets-table" style={grid}>
+      <span className="mono small dim">ÜBUNG</span>
+      {rounds.map((r) => <span key={r.round} className="mono small dim sets-num">RUNDE {r.round}</span>)}
+      {rowsIdx.map((i) => {
+        const n = nameAt(i);
+        return (
+          <Fragment key={i}>
+            <span className="sets-name">
+              <span className="display">{n?.name ?? '–'}</span>
+              {n?.target && <span className="mono small dim">Ziel {n.target}</span>}
+            </span>
+            {rounds.map((r) => {
+              const s = r.stations[i];
+              return (
+                <span key={r.round} className="mono sets-num">
+                  {s ? <>{s.durationS ? clock(s.durationS) : '–'}{s.reps ? <span className="dim small"> · {s.reps}</span> : null}</> : '–'}
+                </span>
+              );
+            })}
+          </Fragment>
+        );
+      })}
+      <span className="mono small sets-sum">ARBEIT</span>
+      {rounds.map((r) => <span key={r.round} className="mono sets-num sets-sum">{clock(r.workS)}</span>)}
+      <span className="mono small sets-sum">PAUSE DAVOR</span>
+      {rounds.map((r) => <span key={r.round} className="mono sets-num sets-sum">{r.pauseBeforeS ? clock(r.pauseBeforeS) : '–'}</span>)}
+      <span className="mono small sets-sum">WDH</span>
+      {rounds.map((r) => <span key={r.round} className="mono sets-num sets-sum">{r.reps || '–'}</span>)}
     </div>
   );
 }

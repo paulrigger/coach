@@ -1,6 +1,7 @@
 // Detailansicht einer Einheit aus der Datenbank: Einträge, Workout-Snapshot und die verknüpfte Uhr-Aktivität.
 import type { Db } from './db.ts';
 import { groupRounds, totalsOf, type DetailEntry, type SessionDetail, type GarminInfo } from '../shared/detail.ts';
+import { targetText } from '../shared/format.ts';
 
 const parseJson = <T>(s: string, fallback: T): T => { try { return JSON.parse(s) as T; } catch { return fallback; } };
 
@@ -12,13 +13,14 @@ export function loadSessionDetail(db: Db, uuid: string): SessionDetail | null {
   const exNames = new Map<number, string>(
     (db.prepare('SELECT id, name FROM exercises').all() as { id: number; name: string }[]).map((r) => [r.id, r.name]),
   );
-  const items = new Map<number, string>();
-  for (const it of (snap.items ?? []) as { position: number; label: string | null; exercise_id: number | null }[]) {
-    items.set(it.position, it.label ?? (it.exercise_id != null ? exNames.get(it.exercise_id) ?? 'Übung' : 'Übung'));
+  const items = new Map<number, { name: string; target: string | null }>();
+  for (const it of (snap.items ?? []) as { position: number; label: string | null; exercise_id: number | null; reps: number | null; duration_s: number | null; distance_m: number | null }[]) {
+    const name = it.label ?? (it.exercise_id != null ? exNames.get(it.exercise_id) ?? 'Übung' : 'Übung');
+    items.set(it.position, { name, target: targetText({ reps: it.reps, durationS: it.duration_s, distanceM: it.distance_m }) || null });
   }
   const entries = db.prepare(`SELECT item_position, round_or_set, kind, reps, weight_kg, duration_s, completed_at
     FROM session_entries WHERE session_id = ? ORDER BY id`).all(s.id) as unknown as DetailEntry[];
-  const rounds = groupRounds(entries, (pos) => (pos != null ? items.get(pos) ?? 'Übung' : 'Übung'));
+  const rounds = groupRounds(entries, (pos) => (pos != null ? items.get(pos) ?? { name: 'Übung', target: null } : { name: 'Übung', target: null }));
 
   let garmin: GarminInfo | null = null;
   if (s.garmin_activity_id) {

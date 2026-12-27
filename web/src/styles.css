@@ -425,3 +425,7 @@ textarea { resize: vertical; }
 .detail-station { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
 .done-open { cursor: pointer; }
 .done-more { display: block; margin-top: 4px; opacity: 0.75; }
+.sets-table { display: grid; align-items: center; gap: 6px 8px; padding: 8px 0; border-top: 1px solid var(--line, #333); }
+.sets-name { display: flex; flex-direction: column; }
+.sets-num { text-align: right; font-variant-numeric: tabular-nums; }
+.sets-sum { border-top: 1px solid var(--line, #333); padding-top: 6px; }
