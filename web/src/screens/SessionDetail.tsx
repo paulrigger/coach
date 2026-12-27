@@ -37,6 +37,8 @@ export function SessionDetail({ uuid, onBack }: { uuid: string; onBack: () => vo
           <Kpi label="Wiederholungen" value={d.totals.reps ? String(d.totals.reps) : '–'} />
           <Kpi label="Stationen" value={String(d.totals.stations)} />
           <Kpi label="Runden" value={String(d.rounds.length)} />
+          <Kpi label="Anstrengung (RPE)" value={d.rpe ? `${d.rpe} / 10` : '–'} />
+          <Kpi label="Bewertung" value={d.stars ? `${'★'.repeat(d.stars)}` : '–'} />
         </div>
 
         {d.garmin && (

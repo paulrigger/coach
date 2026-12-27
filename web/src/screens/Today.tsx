@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Bootstrap, Workout } from '../../../src/shared/types.ts';
 import { api, type DoneToday, type Suggestion, type WeatherInfo } from '../lib/api.ts';
+import { SessionDetail } from './SessionDetail.tsx';
 import { confirmCarry, loadPlace, setManual, type PlaceState } from '../lib/place.ts';
 import { isPortable } from '../../../src/shared/place.ts';
 import type { DayLocation } from '../../../src/shared/types.ts';
@@ -146,7 +147,7 @@ const CAT_VAR: Record<string, string> = {
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' });
 
 /** Heute erledigt: Schulterklopfen im CD (Papierfläche, gezeichneter Haken), was gemacht wurde, und ob die Uhr mitlief. */
-function DoneCard({ done }: { done: DoneToday[] }) {
+function DoneCard({ done, onOpen }: { done: DoneToday[]; onOpen?: (uuid: string) => void }) {
   const day = Math.floor(Date.now() / 86_400_000);
   const pat = PATS[(day + done.length) % PATS.length];
   const minutes = done.reduce((a, d) => a + d.minutes, 0);
@@ -166,7 +167,8 @@ function DoneCard({ done }: { done: DoneToday[] }) {
       </div>
       <ul className="done-list">
         {done.map((d) => (
-          <li key={d.uuid} className="done-row" style={{ borderLeftColor: CAT_VAR[d.category] ?? 'var(--text-on-paper)' }}>
+          <li key={d.uuid} className={`done-row ${onOpen && d.workout_id ? 'done-open' : ''}`} style={{ borderLeftColor: CAT_VAR[d.category] ?? 'var(--text-on-paper)' }}
+            onClick={onOpen && d.workout_id ? () => onOpen(d.uuid) : undefined} role={onOpen && d.workout_id ? 'button' : undefined}>
             <span className="display done-name">{d.name}</span>
             <span className="mono small">
               {[`${hhmm(d.started_at)}–${hhmm(d.finished_at)}`, `${d.minutes} MIN`, d.rpe !== null ? `RPE ${d.rpe}` : null,
@@ -176,6 +178,7 @@ function DoneCard({ done }: { done: DoneToday[] }) {
               {d.watch === 'linked' ? `MIT UHR${d.avg_hr ? ` · Ø ${d.avg_hr} BPM` : ''}`
                 : d.watch === 'pending' ? 'UHR AUSSTEHEND · WIRD NACH SYNC ZUGEORDNET' : 'OHNE UHR AUFGEZEICHNET'}
             </span>
+            {onOpen && d.workout_id ? <span className="mono small done-more">DETAILS →</span> : null}
           </li>
         ))}
       </ul>
@@ -248,6 +251,7 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
   const [busy, setBusy] = useState(false);
   const [place, setPlace] = useState<PlaceState | null>(null);
   const [more, setMore] = useState(false);
+  const [detail, setDetail] = useState<string | null>(null);
 
   // Unterwegs erst nach der Dabei-Auswahl Vorschläge holen.
   const needsCarry = (p: PlaceState) => p.location === 'away' && !p.carryConfirmed;
@@ -292,6 +296,8 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
   const cardWorkout = (c: { workout: Workout | null }) => c.workout;
   const equipmentName = (id: number) => boot.equipment.find((e) => e.id === id)?.name ?? '';
 
+  if (detail) return <SessionDetail uuid={detail} onBack={() => setDetail(null)} />;
+
   return (
     <div className="screen today">
       {place && <div className="place-block"><LocationBar place={place} onPick={pick} />
@@ -310,7 +316,7 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
 
       {err && <p className="pad mono small warn">{err}</p>}
 
-      {done.length > 0 && <DoneCard done={done} />}
+      {done.length > 0 && <DoneCard done={done} onOpen={setDetail} />}
       {done.length > 0 && s && s.cards.length > 0 && (
         <button className="more-toggle" onClick={() => setMore(!more)} aria-expanded={more}>
           <span className="mono label">NOCH WAS KLEINES?</span>
