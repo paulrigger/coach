@@ -150,7 +150,8 @@ function DoneCard({ done }: { done: DoneToday[] }) {
   const day = Math.floor(Date.now() / 86_400_000);
   const pat = PATS[(day + done.length) % PATS.length];
   const minutes = done.reduce((a, d) => a + d.minutes, 0);
-  const noWatch = done.filter((d) => !d.withWatch);
+  // Nur endgültig ohne Uhr zählt. „ausstehend“ = Uhr noch nicht synchronisiert, das ist kein Fehlen.
+  const noWatch = done.filter((d) => d.watch === 'none');
   return (
     <section className="done-card" aria-label="Heute erledigt">
       <div className="done-top">
@@ -171,8 +172,9 @@ function DoneCard({ done }: { done: DoneToday[] }) {
               {[`${hhmm(d.started_at)}–${hhmm(d.finished_at)}`, `${d.minutes} MIN`, d.rpe !== null ? `RPE ${d.rpe}` : null,
                 d.stars ? '★'.repeat(d.stars) : null, d.hard ? 'HART' : null].filter(Boolean).join(' · ')}
             </span>
-            <span className={`mono small done-watch ${d.withWatch ? 'ok' : 'no'}`}>
-              {d.withWatch ? `MIT UHR${d.avg_hr ? ` · Ø ${d.avg_hr} BPM` : ''}` : 'OHNE UHR AUFGEZEICHNET'}
+            <span className={`mono small done-watch ${d.watch === 'linked' ? 'ok' : d.watch === 'pending' ? '' : 'no'}`}>
+              {d.watch === 'linked' ? `MIT UHR${d.avg_hr ? ` · Ø ${d.avg_hr} BPM` : ''}`
+                : d.watch === 'pending' ? 'UHR AUSSTEHEND · WIRD NACH SYNC ZUGEORDNET' : 'OHNE UHR AUFGEZEICHNET'}
             </span>
           </li>
         ))}

@@ -45,6 +45,7 @@ export interface DoneToday {
   uuid: string; workout_id: number; name: string; category: string; intensity: string;
   started_at: string; finished_at: string; minutes: number; rpe: number | null; stars: number | null;
   withWatch: boolean; avg_hr: number | null; hard: boolean;
+  watch: 'linked' | 'pending' | 'none';
 }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {

@@ -72,6 +72,7 @@ test('after a hard session today: done list, no repeat, at most easy; watch flag
   assert.equal(d.length, 1);
   assert.equal(d[0].name, 'King Leonidas');
   assert.equal(d[0].withWatch, false);
+  assert.equal(d[0].watch, 'pending'); // frisch beendet, Uhr noch nicht synchronisiert: nicht „ohne Uhr“
   assert.equal(d[0].hard, true);
   assert.equal(d[0].minutes, 35);
   const s = suggestions(db, { location: 'home', now, rng: () => 0.3 });

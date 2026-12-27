@@ -322,7 +322,11 @@ export interface DoneToday {
   uuid: string; workout_id: number; name: string; category: string; intensity: string;
   started_at: string; finished_at: string; minutes: number; rpe: number | null; stars: number | null;
   withWatch: boolean; avg_hr: number | null; hard: boolean;
+  /** linked: Uhr-Aktivität zugeordnet · pending: noch nicht synchronisiert (bis WATCH_PENDING_H) · none: ohne Uhr. */
+  watch: 'linked' | 'pending' | 'none';
 }
+/** So lange gilt eine Einheit ohne Uhr-Verknüpfung als „Uhr ausstehend“ (Uhr beenden, synchronisieren, Garmin-Abruf). */
+export const WATCH_PENDING_H = 6;
 /** Heute erledigt: Coach-Trainings plus Uhr-Aktivitäten von heute ohne Coach-Einheit (z. B. Krafttraining im Studio). */
 export function doneToday(db: Db, now = new Date()): DoneToday[] {
   const today = vienna(now);
@@ -338,6 +342,8 @@ export function doneToday(db: Db, now = new Date()): DoneToday[] {
         started_at: r.started_at, finished_at: r.finished_at,
         minutes: Math.max(1, Math.round((Date.parse(r.finished_at) - Date.parse(r.started_at)) / 60_000)),
         rpe: r.rpe, stars: r.stars ?? null, withWatch: r.garmin_activity_id != null, avg_hr: r.avg_hr ?? null, hard,
+        watch: r.garmin_activity_id != null ? 'linked'
+          : now.getTime() - Date.parse(r.finished_at) < WATCH_PENDING_H * 3_600_000 ? 'pending' : 'none',
       };
     });
   const watchOnly = (db.prepare(`SELECT g.id, g.type, g.name, g.start, g.duration_s, g.avg_hr FROM garmin_activities g
@@ -350,7 +356,7 @@ export function doneToday(db: Db, now = new Date()): DoneToday[] {
       return {
         uuid: `garmin-${g.id}`, workout_id: 0, name: activityLabel(g.type, g.name), category: '', intensity: 'moderate',
         started_at: new Date(startMs).toISOString(), finished_at: new Date(startMs + dur * 60_000).toISOString(),
-        minutes: dur, rpe: null, stars: null, withWatch: true, avg_hr: g.avg_hr ?? null,
+        minutes: dur, rpe: null, stars: null, withWatch: true, watch: 'linked', avg_hr: g.avg_hr ?? null,
         hard: isHardSession({ rpe: null, avgHr: g.avg_hr ?? null }),
       };
     });
