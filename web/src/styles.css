@@ -411,3 +411,15 @@ textarea { resize: vertical; }
 .emom-clock { display: flex; flex-direction: column; gap: 8px; }
 .emom-bar { height: 8px; background: var(--border-hairline); }
 .emom-bar span { display: block; height: 100%; background: var(--accent-kettlebell); }
+
+/* Detailansicht einer Einheit (Verlauf) */
+.hrow-open { cursor: pointer; }
+.detail-title { margin: 12px 16px 4px; }
+.detail-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; padding: 8px 16px; }
+.detail-kpi { display: flex; flex-direction: column; gap: 2px; }
+.detail-value { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.detail-block { padding: 8px 16px; }
+.detail-block h3 { margin: 8px 0 4px; }
+.detail-note { padding: 4px 16px; }
+.detail-round { margin: 8px 0; border-top: 1px solid var(--line, #333); padding-top: 6px; }
+.detail-station { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }

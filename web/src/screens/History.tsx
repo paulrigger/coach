@@ -6,6 +6,7 @@ import { clock, fmtDateTime } from '../lib/util.ts';
 import { isHardSession } from '../../../src/shared/rules.ts';
 import { activityCategory, viennaDay } from '../../../src/shared/activity.ts';
 import { MonthCalendar } from './MonthCalendar.tsx';
+import { SessionDetail } from './SessionDetail.tsx';
 
 interface Row {
   uuid: string; name: string; started_at: string; finished_at: string | null; rpe: number | null; rating: 'up' | 'down' | null; stars?: number | null; synced: boolean; entries: number;
@@ -70,6 +71,9 @@ export function History({ refreshKey }: { refreshKey: number }) {
   }
 
   const shown = day ? rows.filter((r) => viennaDay(r.started_at) === day) : rows;
+  // Detail einer Einheit (nur Coach-Einheiten, die auf dem Server liegen; Uhr-Aktivitäten haben keine Sätze)
+  const [open, setOpen] = useState<string | null>(null);
+  if (open) return <SessionDetail uuid={open} onBack={() => setOpen(null)} />;
   return (
     <div className="screen">
       <MonthCalendar marks={rows.map((r) => ({ day: viennaDay(r.started_at), cat: r.cat }))} today={today} selected={day} onSelect={setDay} />
@@ -82,7 +86,10 @@ export function History({ refreshKey }: { refreshKey: number }) {
       {shown.map((r) => {
         const dur = r.finished_at ? (Date.parse(r.finished_at) - Date.parse(r.started_at)) / 1000 : null;
         return (
-          <div key={r.uuid} className={`hrow ${r.garmin ? 'hrow-garmin' : ''}`} style={{ borderLeft: `4px solid var(--accent-${r.cat})` }}>
+          <div key={r.uuid} className={`hrow ${r.garmin ? 'hrow-garmin' : ''} ${!r.garmin && r.synced ? 'hrow-open' : ''}`}
+            style={{ borderLeft: `4px solid var(--accent-${r.cat})` }}
+            onClick={!r.garmin && r.synced ? () => setOpen(r.uuid) : undefined}
+            role={!r.garmin && r.synced ? 'button' : undefined}>
             <span className="mono small">{fmtDateTime(r.started_at)}{r.garmin && <span className="hrow-tag">GARMIN</span>}{(r.garmin ? r.garmin.hard : r.finished_at && isHardSession({ rpe: r.rpe, avgHr: r.avgHr ?? null })) && <span className="hrow-tag warn">HART</span>}</span>
             <span className="display hrow-title">{r.name}</span>
             {r.garmin?.name && r.garmin.name !== r.name && <span className="mono small dim">{r.garmin.name}</span>}
@@ -93,7 +100,7 @@ export function History({ refreshKey }: { refreshKey: number }) {
             </span>
             {r.note && <span className="hrow-note small">„{r.note}“</span>}
             {r.noteResult && <span className="mono small hrow-result">↳ {r.noteResult}</span>}
-            {!r.garmin && <button className="link mono small danger-link" onClick={() => remove(r)}>LÖSCHEN</button>}
+            {!r.garmin && <button className="link mono small danger-link" onClick={(e) => { e.stopPropagation(); void remove(r); }}>LÖSCHEN</button>}
           </div>
         );
       })}

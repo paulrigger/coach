@@ -4,6 +4,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from './db.ts';
 import { speechFile } from './speech.ts';
+import { loadSessionDetail } from './detail.ts';
 import { registerAuth, type AuthConfig } from './auth.ts';
 import { lastEntries, listGarminOnly, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout, deleteSession, updateWorkoutContent } from './service.ts';
 import type { WorkoutEdit } from '../shared/edit.ts';
@@ -180,6 +181,12 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   });
 
   app.get('/api/sessions', async () => listSessions(db));
+
+  app.get<{ Params: { uuid: string } }>('/api/sessions/:uuid/detail', async (req, reply) => {
+    const d = loadSessionDetail(db, req.params.uuid);
+    if (!d) return reply.code(404).send({ error: 'not found' });
+    return d;
+  });
   // Verlauf: Einheit löschen (nur App). 404 = schon weg; der Client räumt dann trotzdem sein Gerät auf.
   app.delete<{ Params: { uuid: string } }>('/api/sessions/:uuid', async (req, reply) => {
     if (!deleteSession(db, req.params.uuid)) return reply.code(404).send({ error: 'not found' });

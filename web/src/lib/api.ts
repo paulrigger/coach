@@ -1,5 +1,6 @@
 // Netzwerkzugriff mit Offline-Cache. Antwort 401 → Login-Maske.
 import type { Bootstrap, DayLocation, LoadFocus, SessionPayload, Workout } from '../../../src/shared/types.ts';
+import type { SessionDetail } from '../../../src/shared/detail.ts';
 import type { OutdoorVerdict, WeatherNow } from '../../../src/shared/weather.ts';
 import { kv } from './idb.ts';
 
@@ -130,4 +131,5 @@ export const api = {
   saveWorkoutContent: (id: number, edit: unknown) => call<{ ok: true; workout: Workout }>('PUT', `/api/workouts/${id}/content`, edit),
   deleteWorkout: (id: number) => call<{ ok: true }>('DELETE', `/api/workouts/${id}`),
   deleteSession: (uuid: string) => call<{ ok: true }>('DELETE', `/api/sessions/${uuid}`),
+  sessionDetail: (uuid: string) => call<SessionDetail>('GET', `/api/sessions/${uuid}/detail`),
 };
