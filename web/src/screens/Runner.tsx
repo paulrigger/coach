@@ -3,8 +3,8 @@ import type { Bootstrap, Exercise, Workout } from '../../../src/shared/types.ts'
 import { emomSteps, flatSteps, guidedSteps, roundSteps, targetText, timedSteps, type Step } from '../../../src/shared/format.ts';
 import { addEntry, discardRec, finishRec, flushSync, lastEntriesFor, saveRec, type SessionRecord, type Progress } from '../lib/sessions.ts';
 import { sessions as store } from '../lib/idb.ts';
-import { audioPrefs, beep, keepAwake, setTrainingAudio, speak, unlockAudio } from '../lib/device.ts';
-import { cuesFor, currentPhase, dueCues } from '../../../src/shared/voice.ts';
+import { audioPrefs, beep, keepAwake, prefetchClips, setTrainingAudio, speak, unlockAudio } from '../lib/device.ts';
+import { cuesFor, currentPhase, dueCues, prefetchTexts } from '../../../src/shared/voice.ts';
 import { clock, CAT_LABEL, FORMAT_LABEL, INTENSITY_LABEL } from '../lib/util.ts';
 import { CueSheet } from './CueSheet.tsx';
 import { FinishPanel } from './FinishPanel.tsx';
@@ -129,6 +129,13 @@ export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: P
     }, setListenState);
     return () => { clearTimeout(flash); stop(); };
   }, [listening]);
+
+  // Ansagen vorab laden (Audio statt Systemstimme), damit sie zum Zeitpunkt sofort kommen.
+  useEffect(() => {
+    if (!rec || rec.finished_at !== null) return;
+    const wo = rec.workout_snapshot;
+    prefetchClips(prefetchTexts(wo.format, wo.rounds ?? 1, stepsFor(wo, names)));
+  }, [rec?.uuid, names]);
 
   // Sprachansagen: laufende Zeitphase bestimmen, fällige Ansagen genau einmal sprechen (src/shared/voice.ts).
   const fired = useRef(new Set<string>());

@@ -55,6 +55,14 @@ export function speakTarget(s: Pick<Step, 'reps' | 'durationS' | 'distanceM' | '
 
 const speakStep = (s: Step) => [speakName(s.name), speakTarget(s)].filter(Boolean).join(', ');
 
+/** Ansagen, die vor dem Training als Audio geladen werden: die zeitkritischen Wörter und die Schritte. */
+export function prefetchTexts(format: Format, rounds: number, steps: Step[]): string[] {
+  const out = new Set<string>(['Halbzeit', 'Noch 10 Sekunden', 'Zeit']);
+  if (format === 'flow') for (let r = 1; r <= rounds; r++) out.add(roundWord(r, rounds));
+  for (const s of steps) out.add(speakStep(s));
+  return [...out];
+}
+
 /** „Runde 3 von 5“, die letzte als „Letzte Runde“. */
 const roundWord = (r: number, of: number) => (r === of && of > 1 ? 'Letzte Runde' : `Runde ${r} von ${of}`);
 

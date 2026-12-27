@@ -1,7 +1,9 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
-import { existsSync } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Db } from './db.ts';
+import { speechFile } from './speech.ts';
 import { registerAuth, type AuthConfig } from './auth.ts';
 import { lastEntries, listGarminOnly, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout, deleteSession, updateWorkoutContent } from './service.ts';
 import type { WorkoutEdit } from '../shared/edit.ts';
@@ -24,6 +26,19 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   registerMcp(app, db);
 
   app.get('/api/health', async () => ({ ok: true }));
+
+  // Ansage als WAV (Piper, auf dem Server). Gleicher Text = gleiche Datei, Cache im DATA_DIR/speech.
+  app.get<{ Querystring: { text?: string } }>('/api/speech', async (req, reply) => {
+    const text = (req.query.text ?? '').trim();
+    if (!text) return reply.code(400).send({ error: 'text' });
+    try {
+      const file = await speechFile(join(process.env.DATA_DIR ?? 'data', 'speech'), text);
+      return reply.header('cache-control', 'private, max-age=86400').type('audio/wav').send(createReadStream(file));
+    } catch (err) {
+      req.log.warn({ err: (err as Error).message }, 'speech');
+      return reply.code(503).send({ error: 'speech' });
+    }
+  });
 
   app.get('/api/bootstrap', async () => { applyPlanDates(db, viennaDay(new Date().toISOString())); return loadBootstrap(db); });
 

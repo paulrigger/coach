@@ -126,9 +126,65 @@ function say(u: SpeechSynthesisUtterance) {
   releaseSoon(15000); // Sicherheitsnetz, falls iOS onend nicht meldet
 }
 
+// Vorab geladene Ansagen (Piper auf dem Server, WAV): Text → Blob-URL. Abspielen ohne Startverzögerung.
+const clipUrls = new Map<string, string>();
+const clipPending = new Map<string, Promise<string | null>>();
+let clipAudio: HTMLAudioElement | null = null;
+
+/** WAV für einen Text laden und merken. null = Server/Netz nicht verfügbar (dann Systemstimme). */
+export function fetchClip(text: string): Promise<string | null> {
+  const hit = clipUrls.get(text);
+  if (hit) return Promise.resolve(hit);
+  const pending = clipPending.get(text);
+  if (pending) return pending;
+  const p = fetch(`/api/speech?text=${encodeURIComponent(text)}`, { credentials: 'same-origin' })
+    .then(async (r) => {
+      if (!r.ok) return null;
+      const url = URL.createObjectURL(await r.blob());
+      clipUrls.set(text, url);
+      return url;
+    })
+    .catch(() => null)
+    .finally(() => clipPending.delete(text));
+  clipPending.set(text, p);
+  return p;
+}
+
+/** Vor dem Training laden, damit „Noch 10 Sekunden“ pünktlich kommt. */
+export function prefetchClips(texts: string[]) {
+  if (!audioPrefs.voice) return;
+  for (const t of new Set(texts)) void fetchClip(t);
+}
+
+function stopClip() {
+  if (clipAudio) { clipAudio.pause(); clipAudio = null; }
+}
+
+function playClip(url: string) {
+  stopClip();
+  holdAudio();
+  const a = new Audio(url);
+  clipAudio = a;
+  a.onended = () => { if (clipAudio === a) clipAudio = null; releaseSoon(); };
+  a.onerror = () => { if (clipAudio === a) clipAudio = null; releaseSoon(); };
+  void a.play().catch(() => { releaseSoon(); });
+  releaseSoon(15000); // Sicherheitsnetz, falls das Ende nicht gemeldet wird
+}
+
 /** Ansage sprechen. Zahlen des Countdowns unterbrechen eine laufende Ansage, damit sie pünktlich kommen. */
 export function speak(text: string, interrupt = false) {
-  if (!audioPrefs.voice || audioPrefs.muted || !('speechSynthesis' in window) || !text) return;
+  if (!audioPrefs.voice || audioPrefs.muted || !text) return;
+  if (interrupt) stopClip();
+  const cached = clipUrls.get(text);
+  if (cached) { playClip(cached); return; }
+  void fetchClip(text).then((url) => {
+    if (url) playClip(url);
+    else sayWithSystemVoice(text, interrupt);
+  });
+}
+
+function sayWithSystemVoice(text: string, interrupt: boolean) {
+  if (!('speechSynthesis' in window)) return;
   const synth = window.speechSynthesis;
   if (interrupt && (synth.speaking || synth.pending)) synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
