@@ -75,7 +75,7 @@ function Sets({ rounds }: { rounds: Detail['rounds'] }) {
   const count = Math.max(...rounds.map((r) => r.stations.length));
   const rowsIdx = Array.from({ length: count }, (_, i) => i);
   const nameAt = (i: number) => rounds.map((r) => r.stations[i]).find(Boolean);
-  const grid = { gridTemplateColumns: `minmax(0, 1.5fr) repeat(${rounds.length}, minmax(0, 1fr))` };
+  const grid = { gridTemplateColumns: `minmax(0, 2fr) repeat(${rounds.length}, minmax(0, 1fr))` };
   return (
     <div className="sets-table" style={grid}>
       <span className="mono small dim">ÜBUNG</span>

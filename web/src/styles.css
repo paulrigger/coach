@@ -429,3 +429,6 @@ textarea { resize: vertical; }
 .sets-name { display: flex; flex-direction: column; }
 .sets-num { text-align: right; font-variant-numeric: tabular-nums; }
 .sets-sum { border-top: 1px solid var(--line, #333); padding-top: 6px; }
+.sets-name { min-width: 0; }
+.sets-name .display { font-size: 0.95rem; line-height: 1.1; overflow-wrap: anywhere; }
+.sets-num { font-size: 0.95rem; min-width: 0; white-space: nowrap; }
