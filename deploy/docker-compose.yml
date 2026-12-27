@@ -1,3 +1,7 @@
+# Eigener Projektname: sonst heißt das Projekt „deploy“ wie der E-Ink-Stack, dessen
+# `up --remove-orphans` den Coach-Container als Waise entfernt (Anlass 2026-12-27).
+name: coach
+
 services:
   coach:
     build:
