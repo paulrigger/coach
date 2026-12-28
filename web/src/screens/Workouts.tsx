@@ -33,8 +33,8 @@ export function WorkoutList({ boot, open, onChanged }: ListProps) {
   const cats = [...new Set(boot.workouts.map((w) => w.category))];
   const groups: { title: string; list: Workout[] }[] = [
     { title: 'AKTIV', list: boot.workouts.filter((w) => w.status === 'active' && pass(w)) },
-    { title: 'NEU · ENTWÜRFE', list: boot.workouts.filter((w) => w.status === 'draft' && pass(w)) },
     { title: 'PAUSIERT', list: boot.workouts.filter((w) => w.status === 'paused' && pass(w)) },
+    { title: 'NEU · ENTWÜRFE', list: boot.workouts.filter((w) => w.status === 'draft' && pass(w)) },
   ];
   const [importOpen, setImportOpen] = useState(false);
   const [xMsg, setXMsg] = useState<string | null>(null);
@@ -49,13 +49,6 @@ export function WorkoutList({ boot, open, onChanged }: ListProps) {
   };
   return (
     <div className="screen">
-      <div className="transfer-bar row-gap pad-x">
-        <button className="link mono" onClick={() => setImportOpen(!importOpen)} aria-expanded={importOpen}>↓ IMPORT</button>
-        <button className="link mono" onClick={doExport}>↑ EXPORT</button>
-        {xMsg && <span className="mono small dim">{xMsg}</span>}
-      </div>
-      {importOpen && <ImportPanel onDone={changed} onClose={() => setImportOpen(false)} />}
-      <PlansSection refreshKey={plansKey} onChanged={onChanged} />
       <div className="wfilter">
         <div className="wfilter-row mono" role="group" aria-label="Art">
           <button className={`chip ${cat === 'all' ? 'on' : ''}`} onClick={() => setCat('all')}>ALLE ARTEN</button>
@@ -101,6 +94,13 @@ export function WorkoutList({ boot, open, onChanged }: ListProps) {
           })}
         </section>
       ))}
+      <div className="transfer-bar row-gap pad-x">
+        <button className="link mono" onClick={() => setImportOpen(!importOpen)} aria-expanded={importOpen}>↓ IMPORT</button>
+        <button className="link mono" onClick={doExport}>↑ EXPORT</button>
+        {xMsg && <span className="mono small dim">{xMsg}</span>}
+      </div>
+      {importOpen && <ImportPanel onDone={changed} onClose={() => setImportOpen(false)} />}
+      <PlansSection refreshKey={plansKey} onChanged={onChanged} />
     </div>
   );
 }
