@@ -3,7 +3,7 @@ import fastifyStatic from '@fastify/static';
 import { createReadStream, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from './db.ts';
-import { speechFile } from './speech.ts';
+import { isVoice, speechFile } from './speech.ts';
 import { createManual, deleteManual, listManual, updateManual } from './manual.ts';
 import type { ManualInput } from '../shared/manual.ts';
 import { loadSessionDetail } from './detail.ts';
@@ -31,11 +31,13 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   app.get('/api/health', async () => ({ ok: true }));
 
   // Ansage als WAV (Piper, auf dem Server). Gleicher Text = gleiche Datei, Cache im DATA_DIR/speech.
-  app.get<{ Querystring: { text?: string } }>('/api/speech', async (req, reply) => {
+  app.get<{ Querystring: { text?: string; voice?: string } }>('/api/speech', async (req, reply) => {
     const text = (req.query.text ?? '').trim();
     if (!text) return reply.code(400).send({ error: 'text' });
+    const voice = req.query.voice ?? 'de';
+    if (!isVoice(voice)) return reply.code(400).send({ error: 'voice' });
     try {
-      const file = await speechFile(join(process.env.DATA_DIR ?? 'data', 'speech'), text);
+      const file = await speechFile(join(process.env.DATA_DIR ?? 'data', 'speech'), text, voice);
       return reply.header('cache-control', 'private, max-age=86400').type('audio/wav').send(createReadStream(file));
     } catch (err) {
       req.log.warn({ err: (err as Error).message }, 'speech');

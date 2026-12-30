@@ -134,8 +134,40 @@ function AudioSection() {
       </div>
       <VoicePicker disabled={!voice} />
       <button className="link mono" onClick={probe} disabled={!voice}>▶ ANSAGE PROBEHÖREN</button>
+      <EnglishVoices />
       <p className="mono small dim">Nur mit Coach im Vordergrund und Display an. Nach jeder Ansage gibt Coach den Ton wieder frei, Spotify spielt weiter.</p>
     </section>
+  );
+}
+
+/** Englische Teststimmen (Piper, auf dem Server): derselbe Satz, um sie am iPhone zu vergleichen. */
+const EN_VOICES = [
+  { id: 'en-lessac', label: 'Lessac (US)' },
+  { id: 'en-amy', label: 'Amy (US)' },
+  { id: 'en-ryan', label: 'Ryan (US, hoch)' },
+  { id: 'en-alan', label: 'Alan (GB)' },
+] as const;
+const EN_SAMPLE = 'Rest, one minute thirty. Then: kettlebell swings, twenty reps.';
+
+function EnglishVoices() {
+  const [msg, setMsg] = useState<string | null>(null);
+  const play = (id: string) => {
+    unlockAudio();
+    setMsg(null);
+    const a = new Audio(`/api/speech?text=${encodeURIComponent(EN_SAMPLE)}&voice=${id}`);
+    a.onerror = () => setMsg('Diese Stimme ist auf dem Server noch nicht installiert.');
+    void a.play().catch(() => setMsg('Abspielen nicht möglich.'));
+  };
+  return (
+    <div className="stack">
+      <div className="mono small dim">ENGLISCHE STIMMEN · ZUM VERGLEICH</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {EN_VOICES.map((v) => (
+          <button key={v.id} className="chip mono" onClick={() => play(v.id)}>▶ {v.label.toUpperCase()}</button>
+        ))}
+      </div>
+      {msg && <p className="mono small dim">{msg}</p>}
+    </div>
   );
 }
 

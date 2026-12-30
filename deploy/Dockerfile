@@ -19,6 +19,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
  && mkdir -p /app/voices \
  && curl -fsSL -o /app/voices/de_DE-thorsten-high.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/high/de_DE-thorsten-high.onnx \
  && curl -fsSL -o /app/voices/de_DE-thorsten-high.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/high/de_DE-thorsten-high.onnx.json
+# Englische Teststimmen (Einstellungen → Ton → Stimmen testen)
+RUN for v in en_US/lessac/medium/en_US-lessac-medium en_US/amy/medium/en_US-amy-medium en_US/ryan/high/en_US-ryan-high en_GB/alan/medium/en_GB-alan-medium; do \
+      n=$(basename "$v"); \
+      curl -fsSL -o "/app/voices/$n.onnx" "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/$v.onnx" \
+      && curl -fsSL -o "/app/voices/$n.onnx.json" "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/$v.onnx.json" || exit 1; \
+    done
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package.json ./
