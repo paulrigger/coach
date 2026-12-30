@@ -4,7 +4,7 @@ import { emomSteps, flatSteps, guidedSteps, roundSteps, targetText, timedSteps, 
 import { addEntry, discardRec, finishRec, flushSync, lastEntriesFor, saveRec, type SessionRecord, type Progress } from '../lib/sessions.ts';
 import { sessions as store } from '../lib/idb.ts';
 import { audioPrefs, beep, keepAwake, prefetchClips, setTrainingAudio, speak, unlockAudio } from '../lib/device.ts';
-import { cuesFor, currentPhase, dueCues, prefetchTexts } from '../../../src/shared/voice.ts';
+import { cuesFor, currentPhase, dueCues, prefetchTexts, START_ANNOUNCE } from '../../../src/shared/voice.ts';
 import { clock, CAT_LABEL, FORMAT_LABEL, INTENSITY_LABEL } from '../lib/util.ts';
 import { CueSheet } from './CueSheet.tsx';
 import { FinishPanel } from './FinishPanel.tsx';
@@ -112,7 +112,7 @@ export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: P
     const key = `coach.watchAsk.${rec.uuid}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, '1');
-    speak('Training startet. Garmin gestartet?');
+    speak(START_ANNOUNCE);
   }, [rec?.uuid]);
 
   // Spracheingabe: läuft, solange sie an ist und weder Abschluss noch Anpassen offen ist.
@@ -134,7 +134,7 @@ export function Runner({ uuid, boot, onExit, onFinished, onExercisesChanged }: P
   useEffect(() => {
     if (!rec || rec.finished_at !== null) return;
     const wo = rec.workout_snapshot;
-    prefetchClips(prefetchTexts(wo.format, wo.rounds ?? 1, stepsFor(wo, names)));
+    prefetchClips(prefetchTexts(wo.format, wo.rounds ?? 1, stepsFor(wo, names), wo.rest_between_rounds_s ?? 0));
   }, [rec?.uuid, names]);
 
   // Sprachansagen: laufende Zeitphase bestimmen, fällige Ansagen genau einmal sprechen (src/shared/voice.ts).

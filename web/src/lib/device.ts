@@ -10,7 +10,7 @@ export const audioPrefs = {
   get muted() { return localStorage.getItem('coach.mute') === '1'; },
   set(key: 'sound' | 'voice' | 'mute', on: boolean) {
     localStorage.setItem(`coach.${key}`, on ? '1' : '0');
-    if (key === 'mute' && on && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (key === 'mute' && on) stopClip();
   },
 };
 
@@ -68,16 +68,12 @@ export function unlockAudio() {
   holdAudio();
   if (!ctx) ctx = new AudioContext();
   if (ctx.state === 'suspended') void ctx.resume();
-  // Sprachausgabe einmal stumm anstoßen, damit spätere Ansagen ohne Tipp gehen (iOS).
-  if ('speechSynthesis' in window && !spokeOnce) {
-    spokeOnce = true;
-    const u = new SpeechSynthesisUtterance(' ');
-    u.volume = 0;
-    window.speechSynthesis.speak(u);
-  }
+  // Ein stummes Audio-Element im Tipp abspielen, damit spätere Clips ohne Tipp starten (iOS).
+  // Bewusst kein speechSynthesis: schon ein stummer Utterance pausiert Spotify.
+  void new Audio(SILENT_WAV).play().catch(() => { /* ohne Wirkung */ });
   releaseSoon();
 }
-let spokeOnce = false;
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
 
 /** Gewählte Ansage-Stimme (Name aus dem Gerät), leer = automatisch. */
 /** Eindeutige Kennung der Stimme (voiceURI): gleiche Namen, z. B. zwei „Anna“, bleiben so unterscheidbar. */
@@ -85,7 +81,6 @@ export const voicePref = {
   get uri(): string { return localStorage.getItem('coach.voiceUri') ?? ''; },
   set(uri: string) {
     if (uri) localStorage.setItem('coach.voiceUri', uri); else localStorage.removeItem('coach.voiceUri');
-    voiceDe = null;
   },
 };
 
@@ -93,16 +88,6 @@ export const voicePref = {
 export function germanVoices(): SpeechSynthesisVoice[] {
   if (!('speechSynthesis' in window)) return [];
   return window.speechSynthesis.getVoices().filter((v) => v.lang.startsWith('de'));
-}
-
-let voiceDe: SpeechSynthesisVoice | null = null;
-function germanVoice(): SpeechSynthesisVoice | null {
-  if (voiceDe) return voiceDe;
-  const list = window.speechSynthesis.getVoices();
-  const picked = voicePref.uri ? list.find((v) => v.voiceURI === voicePref.uri) : undefined;
-  voiceDe = picked ?? list.find((v) => v.lang === 'de-AT') ?? list.find((v) => v.lang === 'de-DE' && v.localService)
-    ?? list.find((v) => v.lang.startsWith('de')) ?? null;
-  return voiceDe;
 }
 
 /** Probe-Satz mit einer bestimmten Stimme (Einstellungen). */
@@ -178,21 +163,9 @@ export function speak(text: string, interrupt = false) {
   const cached = clipUrls.get(text);
   if (cached) { playClip(cached); return; }
   void fetchClip(text).then((url) => {
+    // Kein Clip (Server nicht erreichbar): lieber still. Die Systemstimme würde Spotify unterbrechen und klingt anders.
     if (url) playClip(url);
-    else sayWithSystemVoice(text, interrupt);
   });
-}
-
-function sayWithSystemVoice(text: string, interrupt: boolean) {
-  if (!('speechSynthesis' in window)) return;
-  const synth = window.speechSynthesis;
-  if (interrupt && (synth.speaking || synth.pending)) synth.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'de-DE';
-  const v = germanVoice();
-  if (v) u.voice = v;
-  u.rate = 1.05;
-  say(u);
 }
 
 /** Signalton. 'tick' = kurzer, tieferer Countdown-Piep (3-2-1); 'end' = Ende von Pause/Schritt. */

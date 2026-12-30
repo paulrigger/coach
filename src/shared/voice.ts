@@ -55,16 +55,40 @@ export function speakTarget(s: Pick<Step, 'reps' | 'durationS' | 'distanceM' | '
 
 const speakStep = (s: Step) => [speakName(s.name), speakTarget(s)].filter(Boolean).join(', ');
 
-/** Ansagen, die vor dem Training als Audio geladen werden: die zeitkritischen Wörter und die Schritte. */
-export function prefetchTexts(format: Format, rounds: number, steps: Step[]): string[] {
-  const out = new Set<string>(['Halbzeit', 'Noch 10 Sekunden', 'Zeit']);
-  if (format === 'flow') for (let r = 1; r <= rounds; r++) out.add(roundWord(r, rounds));
-  for (const s of steps) out.add(speakStep(s));
-  return [...out];
-}
+/** Eine Pause, gesprochen: Dauer (null = ohne Zeitangabe) und, falls vorhanden, der nächste Schritt. Einheitlich für alle Formate. */
+export const restAnnounce = (secs: number | null, next: string) =>
+  [secs ? `Pause, ${speakDuration(secs)}` : 'Pause', next && `Danach: ${next}`].filter(Boolean).join('. ');
+
+/** EMOM-Intervall: optional „Runde 1 von 3“ (nur beim ersten Item), Name, Vorgabe. */
+const emomAnnounce = (s: Step, first: boolean, rounds: number) =>
+  [first && rounds > 1 ? roundWord(s.round, rounds) : '', speakName(s.name),
+    s.reps ? (s.reps === 1 ? '1 Wiederholung' : `${s.reps} Wiederholungen`) : s.distanceM ? `${s.distanceM} Meter` : ''].filter(Boolean).join('. ');
+
+/** Start-Ansage beim Training (vorab geladen, damit sie ohne Verzögerung kommt). */
+export const START_ANNOUNCE = 'Training startet. Garmin gestartet?';
 
 /** „Runde 3 von 5“, die letzte als „Letzte Runde“. */
 const roundWord = (r: number, of: number) => (r === of && of > 1 ? 'Letzte Runde' : `Runde ${r} von ${of}`);
+
+/** Alle Ansagen, die im Training vorkommen können, vorab als Audio laden. Sonst spricht das Gerät mit der Systemstimme.
+ *  Pausen sind zusammengesetzt (Dauer × nächster Schritt/Runde), deshalb jede Kombination. restS = Pause zwischen Runden. */
+export function prefetchTexts(format: Format, rounds: number, steps: Step[], restS = 0): string[] {
+  const out = new Set<string>(['Halbzeit', 'Noch 10 Sekunden', 'Zeit', START_ANNOUNCE]);
+  const roundWords = format === 'flow' ? Array.from({ length: rounds }, (_, i) => roundWord(i + 1, rounds)) : [];
+  for (const w of roundWords) out.add(w);
+  const stepTexts = steps.map(speakStep);
+  for (const t of stepTexts) out.add(t);
+  // Pausendauern: Pause zwischen Runden und Pausenschritte (geführt)
+  const pauses = new Set<number | null>();
+  if (restS > 0) pauses.add(Math.round(restS));
+  for (const s of steps) if (s.rest) pauses.add(s.durationS ? Math.round(s.durationS) : null);
+  for (const s of steps) if (s.emom) out.add(emomAnnounce(s, s.position === steps[0]?.position, rounds));
+  for (const secs of pauses) {
+    out.add(restAnnounce(secs, ''));
+    for (const next of [...roundWords, ...stepTexts]) out.add(restAnnounce(secs, next));
+  }
+  return [...out];
+}
 
 /** Die laufende Zeitphase, oder null wenn gerade nichts anzusagen ist (z. B. Kraftsatz ohne Pause). */
 export function currentPhase(format: Format, rounds: number, p: ProgressLike, steps: Step[], entryCount: number): Phase | null {
@@ -74,7 +98,7 @@ export function currentPhase(format: Format, rounds: number, p: ProgressLike, st
     const next = format === 'flow' ? roundWord(p.round, rounds) : steps[p.index] ? speakStep(steps[p.index]) : '';
     return {
       key: `rest:${p.restStartMs ?? p.restEndMs}`, startMs: p.restStartMs, endMs: p.restEndMs,
-      announce: [`Pause, ${speakDuration(secs)}`, next && `Danach: ${next}`].filter(Boolean).join('. '),
+      announce: restAnnounce(secs, next),
     };
   }
   // Satzpause (Kraft): kein Beginn bekannt, nur Countdown
@@ -95,10 +119,9 @@ export function currentPhase(format: Format, rounds: number, p: ProgressLike, st
   // Geführt/EMOM: Schritt auf Zeit läuft automatisch weiter; pausiert = kein Countdown
   const key = `guided:${p.index}:${entryCount}`;
   const announce = s.emom
-    ? [s.position === steps[0]?.position && rounds > 1 ? roundWord(s.round, rounds) : '', speakName(s.name),
-        s.reps ? (s.reps === 1 ? '1 Wiederholung' : `${s.reps} Wiederholungen`) : s.distanceM ? `${s.distanceM} Meter` : ''].filter(Boolean).join('. ')
+    ? emomAnnounce(s, s.position === steps[0]?.position, rounds)
     : s.rest
-    ? ['Pause', s.durationS ? speakDuration(s.durationS) : '', steps[p.index + 1] ? `Danach: ${speakStep(steps[p.index + 1])}` : ''].filter(Boolean).join('. ')
+    ? restAnnounce(s.durationS ? Math.round(s.durationS) : null, steps[p.index + 1] ? speakStep(steps[p.index + 1]) : '')
     : speakStep(s);
   if (s.durationS === null || p.runningSince === null) return { key, startMs: p.runningSince, endMs: null, announce };
   const startMs = p.runningSince - p.elapsedS * 1000;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cuesFor, currentPhase, dueCues, matchNext, speakDuration, speakName, speakTarget, type ProgressLike } from './voice.ts';
+import { cuesFor, currentPhase, dueCues, matchNext, prefetchTexts, speakDuration, speakName, speakTarget, type ProgressLike } from './voice.ts';
 import type { Step } from './format.ts';
 
 const st = (name: string, o: Partial<Step> = {}): Step =>
@@ -53,7 +53,33 @@ test('guided: running step counts down, paused step does not; rest step names wh
   const paused = currentPhase('guided', 1, P({ index: 0, runningSince: null, elapsedS: 30 }), steps, 0)!;
   assert.deepEqual(cuesFor(paused), []);
   const rest = currentPhase('guided', 1, P({ index: 1, runningSince: 0 }), steps, 1)!;
-  assert.equal(rest.announce, 'Pause. 1 Minute. Danach: Pull-Aparts, 15 Wiederholungen');
+  assert.equal(rest.announce, 'Pause, 1 Minute. Danach: Pull-Aparts, 15 Wiederholungen');
+});
+
+test('jede Ansage eines Trainings ist vorab geladen (sonst fällt das Gerät auf die Systemstimme zurück)', () => {
+  const check = (format: 'flow' | 'circuit' | 'guided', rounds: number, steps: Step[], restS: number, progress: Partial<ProgressLike>[]) => {
+    const pre = new Set(prefetchTexts(format, rounds, steps, restS));
+    for (const o of progress) {
+      const ph = currentPhase(format, rounds, P(o), steps, 1);
+      if (ph?.announce) assert.ok(pre.has(ph.announce), `nicht vorab geladen: „${ph.announce}“`);
+    }
+  };
+  const flowProgress: Partial<ProgressLike>[] = [];
+  for (let r = 1; r <= 3; r++) {
+    flowProgress.push({ round: r, stepStartMs: 0 }, { round: r, restStartMs: 0, restEndMs: 120_000 });
+  }
+  check('flow', 3, [], 120, flowProgress);
+
+  const circuit = [st('Kettlebell Swings', { reps: 20 }), st('Kettlebell halten, marschieren', { durationS: 60 })];
+  check('circuit', 4, circuit, 90, [0, 1].flatMap((i) => [
+    { index: i, stepStartMs: 0 }, { index: i, restStartMs: 0, restEndMs: 90_000 },
+  ]));
+
+  const guided = [st('Rudern (WaterRower)', { durationS: 1200 }), st('Pause', { durationS: 60, rest: true }), st('Pull-Aparts', { reps: 15 })];
+  check('guided', 1, guided, 0, [{ index: 0, runningSince: 0 }, { index: 1, runningSince: 0 }, { index: 2, runningSince: 0 }]);
+
+  const emom = [st('Kettlebell Swings', { reps: 12, emom: true, durationS: 60, round: 1 }), st('Liegestütze', { reps: 8, emom: true, durationS: 60, round: 1 })];
+  check('guided', 3, emom, 0, [{ index: 0, runningSince: 0 }, { index: 1, runningSince: 0 }]);
 });
 
 test('strength: only the set rest counts down, no announcement; nothing without a rest', () => {
