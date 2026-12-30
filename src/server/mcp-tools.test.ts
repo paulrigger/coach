@@ -33,9 +33,9 @@ test('create_exercise ohne Pflichtfeld wird abgelehnt', () => {
   assert.throws(() => tool('create_exercise').run({ name: 'Ohne Ort' }), /Nicht gespeichert|location/);
 });
 
-test('kein Lösch-Werkzeug im Katalog', () => {
+test('Lösch-Werkzeug nur für manuelle Einheiten', () => {
   const names = mcpTools(db).map((t) => t.name);
-  assert.ok(!names.some((n) => /delete|remove|lösch/i.test(n)));
+  assert.deepEqual(names.filter((n) => /delete|remove|lösch/i.test(n)), ['delete_activity']);
 });
 
 test('update_workout: Notiz umsetzen (Rundenpause, Wiederholungen), Prüfung wie in der App, Geräte-Workouts gesperrt', () => {

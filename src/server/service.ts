@@ -7,6 +7,7 @@ import { activityLabel, garminStartMs, hoursSinceLastHard, rotationKey, type Har
 import { isEditable, validateEdit, type WorkoutEdit } from '../shared/edit.ts';
 import { estimateMinutes } from '../shared/structure.ts';
 import type { Bootstrap, DayLocation, Equipment, Exercise, LoadFocus, SessionPayload, Workout, WorkoutItem } from '../shared/types.ts';
+import { MANUAL_CAT, MANUAL_LABEL, type ManualKind } from '../shared/manual.ts';
 
 const parseJson = <T>(s: string, fallback: T): T => { try { return JSON.parse(s) as T; } catch { return fallback; } };
 
@@ -212,7 +213,10 @@ export function dayInputs(db: Db, now: Date): DayInputs {
       WHERE s.finished_at IS NOT NULL ORDER BY s.finished_at DESC LIMIT 50`).all() as any[])
     .map((s): HardEvent => ({ endMs: Date.parse(s.finished_at), rpe: s.rpe, avgHr: s.avg_hr ?? null }));
   const watch = garminOnly(db, since).map((a): HardEvent => ({ endMs: a.startMs + (a.duration_s ?? 0) * 1000, rpe: null, avgHr: a.avg_hr ?? null }));
-  const lastHardHoursAgo = hoursSinceLastHard([...coach, ...watch], now.getTime());
+  // Manuell eingetragene Einheiten zählen mit (Datum = Wiener Tag, Ende gegen Mittag angesetzt).
+  const manual = (db.prepare('SELECT date, rpe FROM manual_activities WHERE date >= ?').all(vienna(new Date(since))) as any[])
+    .map((m): HardEvent => ({ endMs: Date.parse(`${m.date}T12:00:00Z`), rpe: m.rpe ?? null, avgHr: null }));
+  const lastHardHoursAgo = hoursSinceLastHard([...coach, ...watch, ...manual], now.getTime());
   return {
     readiness: g?.readiness ?? null,
     sleepScore: g?.sleep_score ?? null,
@@ -322,8 +326,8 @@ export interface DoneToday {
   uuid: string; workout_id: number; name: string; category: string; intensity: string;
   started_at: string; finished_at: string; minutes: number; rpe: number | null; stars: number | null;
   withWatch: boolean; avg_hr: number | null; hard: boolean;
-  /** linked: Uhr-Aktivität zugeordnet · pending: noch nicht synchronisiert (bis WATCH_PENDING_H) · none: ohne Uhr. */
-  watch: 'linked' | 'pending' | 'none';
+  /** linked: Uhr-Aktivität zugeordnet · pending: noch nicht synchronisiert (bis WATCH_PENDING_H) · none: ohne Uhr · manual: manuell eingetragen. */
+  watch: 'linked' | 'pending' | 'none' | 'manual';
 }
 /** So lange gilt eine Einheit ohne Uhr-Verknüpfung als „Uhr ausstehend“ (Uhr beenden, synchronisieren, Garmin-Abruf). */
 export const WATCH_PENDING_H = 6;
@@ -346,6 +350,17 @@ export function doneToday(db: Db, now = new Date()): DoneToday[] {
           : now.getTime() - Date.parse(r.finished_at) < WATCH_PENDING_H * 3_600_000 ? 'pending' : 'none',
       };
     });
+  const manual = (db.prepare('SELECT id, date, kind, minutes, rpe, note FROM manual_activities WHERE date = ? ORDER BY id').all(today) as any[])
+    .map((m): DoneToday => {
+      const kind: ManualKind = m.kind in MANUAL_LABEL ? (m.kind as ManualKind) : 'other';
+      const startMs = Date.parse(`${today}T12:00:00Z`);
+      return {
+        uuid: `manual-${m.id}`, workout_id: 0, name: MANUAL_LABEL[kind], category: MANUAL_CAT[kind], intensity: 'moderate',
+        started_at: new Date(startMs).toISOString(), finished_at: new Date(startMs + m.minutes * 60_000).toISOString(),
+        minutes: m.minutes, rpe: m.rpe ?? null, stars: null, withWatch: false, watch: 'manual', avg_hr: null,
+        hard: isHardSession({ rpe: m.rpe ?? null, avgHr: null }),
+      };
+    });
   const watchOnly = (db.prepare(`SELECT g.id, g.type, g.name, g.start, g.duration_s, g.avg_hr FROM garmin_activities g
       WHERE g.id NOT IN (SELECT garmin_activity_id FROM sessions WHERE garmin_activity_id IS NOT NULL)
       ORDER BY g.start DESC LIMIT 30`).all() as any[])
@@ -360,7 +375,7 @@ export function doneToday(db: Db, now = new Date()): DoneToday[] {
         hard: isHardSession({ rpe: null, avgHr: g.avg_hr ?? null }),
       };
     });
-  return [...coach, ...watchOnly];
+  return [...coach, ...watchOnly, ...manual];
 }
 
 /** Notizen-Job: Notiz einer Einheit als bearbeitet markieren, mit kurzem Ergebnis für Paul. false = keine Einheit mit Notiz. */

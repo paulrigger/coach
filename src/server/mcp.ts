@@ -1,6 +1,7 @@
 // MCP-Server „coach-mcp“ (Phase 3): Streamable HTTP unter /mcp, zustandslos, JSON-Antworten (kein SSE).
 // Werkzeuge: lesen (Workouts, Übungen, Geräte, Sessions, Pläne) und anlegen (Workout, Plan) – alles Neue als Entwurf.
-// Kein Lösch-, Aktivier- oder Änderungswerkzeug: Freigabe macht Paul in der App.
+// Manuelle Einheiten (Ski, Klettern …) darf der Chat eintragen, korrigieren und löschen. Coach-Trainings: nur Entwürfe,
+// Freigabe macht Paul in der App (kein Aktivier- oder Löschwerkzeug dafür).
 //
 // Zugang:
 // - intern (kein X-Forwarded-For, Absender privates Netz/Loopback/Docker): ohne Token, wie der Garmin-MCP auf 127.0.0.1:8000
@@ -9,7 +10,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db.ts';
-import { listSessions, loadBootstrap, markNoteHandled, updateWorkoutContent } from './service.ts';
+import { listSessions, loadBootstrap, markNoteHandled, updateWorkoutContent, vienna } from './service.ts';
+import { createManual, deleteManual, listManual, updateManual } from './manual.ts';
+import { MANUAL_KINDS, type ManualInput, type ManualKind } from '../shared/manual.ts';
 import { editOf } from '../shared/edit.ts';
 import { structureLine } from '../shared/structure.ts';
 import { checkTransfer, importTransfer, listPlans } from './transfer.ts';
@@ -256,6 +259,72 @@ export function mcpTools(db: Db): Tool[] {
       run: (a) => {
         if (!String(a.result ?? '').trim()) throw new ToolError('result fehlt');
         if (!markNoteHandled(db, String(a.uuid), String(a.result))) throw new ToolError('Keine Einheit mit Notiz unter dieser uuid.');
+        return { ok: true };
+      },
+    },
+    {
+      name: 'list_activities',
+      description: 'Manuell erfasste Einheiten der letzten Tage (Ski, Klettern, Wandern, Sonstiges), jüngste zuerst. Mit id für update_activity/delete_activity.',
+      inputSchema: obj({ days: { type: 'integer', minimum: 1, maximum: 365, description: 'Standard 60' } }),
+      annotations: READ,
+      run: (a) => listManual(db, Number(a.days) || 60),
+    },
+    {
+      name: 'log_activity',
+      description: 'Trägt eine Einheit ein, die nicht auf der Uhr läuft (z. B. Skifahren, Klettern). Sie erscheint sofort in Heute und Verlauf '
+        + 'und fließt in die Empfehlungen ein (Belastung nach rpe). Ohne date = heute (Wiener Tag). Lücken im Verlauf damit schließen.',
+      inputSchema: obj({
+        date: { type: 'string', description: 'YYYY-MM-DD (Wiener Tag), Standard heute' },
+        kind: { type: 'string', enum: [...MANUAL_KINDS] },
+        minutes: { type: 'integer', minimum: 1, maximum: 1440 },
+        rpe: { type: 'integer', minimum: 1, maximum: 10, description: 'Anstrengung 1–10 (gefühlt); weglassen, wenn unbekannt' },
+        note: { type: 'string', maxLength: 300 },
+      }, ['kind', 'minutes']),
+      annotations: WRITE,
+      run: (a) => {
+        const r = createManual(db, {
+          date: a.date === undefined ? vienna() : String(a.date),
+          kind: a.kind as ManualKind,
+          minutes: a.minutes as number,
+          rpe: a.rpe === undefined ? null : (a.rpe as number),
+          note: a.note === undefined ? null : String(a.note),
+        });
+        if (!r.ok) throw new ToolError(`Nicht gespeichert:\n- ${r.errors.join('\n- ')}`);
+        return { ok: true, id: r.id };
+      },
+    },
+    {
+      name: 'update_activity',
+      description: 'Korrigiert eine manuell erfasste Einheit: nur die angegebenen Felder ändern. rpe: null entfernt die Anstrengung. '
+        + 'Gilt nur für manuelle Einheiten (id aus list_activities), nicht für Coach-Trainings.',
+      inputSchema: obj({
+        id: { type: 'integer' },
+        date: { type: 'string', description: 'YYYY-MM-DD' },
+        kind: { type: 'string', enum: [...MANUAL_KINDS] },
+        minutes: { type: 'integer', minimum: 1, maximum: 1440 },
+        rpe: { type: ['integer', 'null'], minimum: 1, maximum: 10 },
+        note: { type: ['string', 'null'], maxLength: 300 },
+      }, ['id']),
+      annotations: WRITE,
+      run: (a) => {
+        const patch: Partial<ManualInput> = {};
+        if (a.date !== undefined) patch.date = String(a.date);
+        if (a.kind !== undefined) patch.kind = a.kind as ManualKind;
+        if (a.minutes !== undefined) patch.minutes = a.minutes as number;
+        if (a.rpe !== undefined) patch.rpe = a.rpe as number | null;
+        if (a.note !== undefined) patch.note = a.note === null ? null : String(a.note);
+        const r = updateManual(db, Number(a.id), patch);
+        if (!r.ok) throw new ToolError(r.errors.join('\n'));
+        return { ok: true, id: Number(a.id) };
+      },
+    },
+    {
+      name: 'delete_activity',
+      description: 'Löscht eine manuell erfasste Einheit (Fehleintrag). Nur manuelle Einheiten, keine Coach-Trainings.',
+      inputSchema: obj({ id: { type: 'integer' } }, ['id']),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      run: (a) => {
+        if (!deleteManual(db, Number(a.id))) throw new ToolError('Keine manuelle Einheit mit dieser ID.');
         return { ok: true };
       },
     },

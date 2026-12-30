@@ -5,6 +5,7 @@ import type { SessionRecord } from '../lib/sessions.ts';
 import { clock, fmtDateTime } from '../lib/util.ts';
 import { isHardSession } from '../../../src/shared/rules.ts';
 import { activityCategory, viennaDay } from '../../../src/shared/activity.ts';
+import { MANUAL_CAT, MANUAL_LABEL } from '../../../src/shared/manual.ts';
 import { MonthCalendar } from './MonthCalendar.tsx';
 import { SessionDetail } from './SessionDetail.tsx';
 
@@ -18,6 +19,8 @@ interface Row {
   cat: string;
   /** Aktivität nur auf der Uhr (nicht über Coach): Typ-Bezeichnung und Garmin-Name. */
   garmin?: { label: string; name: string | null; hard: boolean };
+  /** Manuell erfasst (App oder Coach-Chat): nur Datum, Dauer und Anstrengung; Korrektur über den Chat. */
+  manual?: boolean;
 }
 
 /** Verlauf: lokale Einheiten (auch ohne Netz) plus Server-Liste. */
@@ -39,6 +42,13 @@ export function History({ refreshKey }: { refreshKey: number }) {
           if (!known) {
             byId.set(s.uuid, { uuid: s.uuid, name: s.workout_snapshot.name, started_at: s.started_at, finished_at: s.finished_at, rpe: s.rpe, rating: s.rating, stars: s.stars, synced: true, entries: 0, avgHr: s.avg_hr ?? null, cat: s.workout_snapshot.category ?? 'cardio', note: s.note ?? null, noteResult: s.note_result ?? null });
           } else { known.avgHr = s.avg_hr ?? null; known.noteResult = s.note_result ?? null; known.note = known.note ?? s.note ?? null; }
+        }
+        for (const m of await api.manual(365)) {
+          byId.set(`m:${m.id}`, {
+            uuid: `m:${m.id}`, name: `${MANUAL_LABEL[m.kind]} · ${m.minutes} MIN${m.rpe !== null ? ` · RPE ${m.rpe}` : ''}`,
+            started_at: `${m.date}T12:00:00Z`, finished_at: null, rpe: m.rpe, rating: null, synced: true, entries: 0, avgHr: null,
+            note: m.note, cat: MANUAL_CAT[m.kind], manual: true,
+          });
         }
         for (const a of await api.activities(365)) {
           byId.set(`g:${a.id}`, {
@@ -86,11 +96,11 @@ export function History({ refreshKey }: { refreshKey: number }) {
       {shown.map((r) => {
         const dur = r.finished_at ? (Date.parse(r.finished_at) - Date.parse(r.started_at)) / 1000 : null;
         return (
-          <div key={r.uuid} className={`hrow ${r.garmin ? 'hrow-garmin' : ''} ${!r.garmin && r.synced ? 'hrow-open' : ''}`}
+          <div key={r.uuid} className={`hrow ${r.garmin ? 'hrow-garmin' : ''} ${!r.garmin && !r.manual && r.synced ? 'hrow-open' : ''}`}
             style={{ borderLeft: `4px solid var(--accent-${r.cat})` }}
-            onClick={!r.garmin && r.synced ? () => setOpen(r.uuid) : undefined}
-            role={!r.garmin && r.synced ? 'button' : undefined}>
-            <span className="mono small">{fmtDateTime(r.started_at)}{r.garmin && <span className="hrow-tag">GARMIN</span>}{(r.garmin ? r.garmin.hard : r.finished_at && isHardSession({ rpe: r.rpe, avgHr: r.avgHr ?? null })) && <span className="hrow-tag warn">HART</span>}</span>
+            onClick={!r.garmin && !r.manual && r.synced ? () => setOpen(r.uuid) : undefined}
+            role={!r.garmin && !r.manual && r.synced ? 'button' : undefined}>
+            <span className="mono small">{r.manual ? `${r.started_at.slice(8, 10)}.${r.started_at.slice(5, 7)}.${r.started_at.slice(0, 4)}` : fmtDateTime(r.started_at)}{r.garmin && <span className="hrow-tag">GARMIN</span>}{r.manual && <span className="hrow-tag">MANUELL</span>}{(r.garmin ? r.garmin.hard : r.finished_at && isHardSession({ rpe: r.rpe, avgHr: r.avgHr ?? null })) && <span className="hrow-tag warn">HART</span>}</span>
             <span className="display hrow-title">{r.name}</span>
             {r.garmin?.name && r.garmin.name !== r.name && <span className="mono small dim">{r.garmin.name}</span>}
             <span className="mono small dim">
@@ -100,7 +110,7 @@ export function History({ refreshKey }: { refreshKey: number }) {
             </span>
             {r.note && <span className="hrow-note small">„{r.note}“</span>}
             {r.noteResult && <span className="mono small hrow-result">↳ {r.noteResult}</span>}
-            {!r.garmin && <button className="link mono small danger-link" onClick={(e) => { e.stopPropagation(); void remove(r); }}>LÖSCHEN</button>}
+            {!r.garmin && !r.manual && <button className="link mono small danger-link" onClick={(e) => { e.stopPropagation(); void remove(r); }}>LÖSCHEN</button>}
           </div>
         );
       })}

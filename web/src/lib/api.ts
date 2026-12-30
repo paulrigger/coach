@@ -1,6 +1,7 @@
 // Netzwerkzugriff mit Offline-Cache. Antwort 401 → Login-Maske.
 import type { Bootstrap, DayLocation, LoadFocus, SessionPayload, Workout } from '../../../src/shared/types.ts';
 import type { SessionDetail } from '../../../src/shared/detail.ts';
+import type { ManualKind } from '../../../src/shared/manual.ts';
 import type { OutdoorVerdict, WeatherNow } from '../../../src/shared/weather.ts';
 import { kv } from './idb.ts';
 
@@ -46,8 +47,10 @@ export interface DoneToday {
   uuid: string; workout_id: number; name: string; category: string; intensity: string;
   started_at: string; finished_at: string; minutes: number; rpe: number | null; stars: number | null;
   withWatch: boolean; avg_hr: number | null; hard: boolean;
-  watch: 'linked' | 'pending' | 'none';
+  watch: 'linked' | 'pending' | 'none' | 'manual';
 }
+/** Manuell erfasste Einheit (Ski, Klettern …), auch über den Coach-Chat angelegt. */
+export interface ManualRow { id: number; date: string; kind: ManualKind; minutes: number; rpe: number | null; note: string | null }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -132,5 +135,6 @@ export const api = {
   deleteWorkout: (id: number) => call<{ ok: true }>('DELETE', `/api/workouts/${id}`),
   deleteSession: (uuid: string) => call<{ ok: true }>('DELETE', `/api/sessions/${uuid}`),
   sessionDetail: (uuid: string) => call<SessionDetail>('GET', `/api/sessions/${uuid}/detail`),
+  manual: (days = 60) => call<ManualRow[]>('GET', `/api/manual?days=${days}`),
   garminRefresh: () => call<{ status: 'off' | 'fresh' | 'backoff' | 'ok'; date?: string; activities?: number; matched?: number }>('POST', '/api/garmin/refresh'),
 };

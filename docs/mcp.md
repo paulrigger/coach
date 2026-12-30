@@ -20,8 +20,13 @@ Code: `src/server/mcp.ts`, Tests: `src/server/mcp.test.ts`. Format der Pakete: `
 | `update_workout` | ändern | bestehendes Workout (`name`): `new_name`, `rounds`, `rest_between_rounds_s`, `items` (ganze Liste im Format von `get_workout`). Gleiche Prüfung wie der Editor; Geräte-Workouts gesperrt; Status und Verlauf bleiben |
 | `mark_note_handled` | markieren | Notiz einer Einheit (`uuid`) als bearbeitet, mit `result` (ein Satz für Paul, steht im Verlauf) |
 | `create_plan` | anlegen | `plan` (+ optional `workouts`, `exercises`) als **Entwurf**. Mit `valid_from` wird er automatisch aktiv, sobald der Zeitraum beginnt; ein aktiver Plan mit vorbeigegangenem `valid_to` wird pausiert. Von Hand pausierte Pläne bleiben pausiert. |
+| `list_activities` | lesen | manuell erfasste Einheiten der letzten `days` Tage (Standard 60) mit `id` |
+| `log_activity` | anlegen | Einheit ohne Uhr eintragen: `kind` (`ski`, `climb`, `hike`, `other`), `minutes`, optional `date` (Standard heute), `rpe` (1–10), `note`. Zählt sofort in Heute erledigt und in die Empfehlungen (Belastung nach RPE) |
+| `update_activity` | ändern | Korrektur einer manuellen Einheit (`id`): nur angegebene Felder; `rpe: null` entfernt die Anstrengung |
+| `delete_activity` | löschen | manuelle Einheit (`id`) entfernen, z. B. Fehleintrag. Nur manuelle Einheiten |
 
-Kein Lösch- oder Aktivierwerkzeug. Übernehmen, Aktivieren, Pausieren und Löschen macht Paul in der App.
+Lösch- und Aktivierwerkzeuge gibt es nur für manuelle Einheiten (`delete_activity`). Übernehmen, Aktivieren, Pausieren und Löschen von Trainings macht Paul in der App.
+Manuelle Einheiten sind für Ski, Klettern, Wandern und Ähnliches gedacht, die nicht auf der Uhr laufen; Korrekturen laufen über den Chat, nicht über die App.
 `update_workout` ändert nur Inhalte (Zahlen, Übungen, Name), für den täglichen Notizen-Job.
 Die Grundidee wird beim Anlegen geprüft (siehe Austauschformat); Verstöße kommen als Werkzeugfehler zurück, gespeichert wird dann nichts.
 

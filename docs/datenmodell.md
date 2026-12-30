@@ -18,6 +18,7 @@ SQLite in `DATA_DIR/coach.db`, Schema und Migrationen in `src/server/db.ts`. Die
 | `session_entries` | Einzelne Eingaben einer Einheit: Schritt, Runde/Satz, Art (`set`, `round`, `station`, `step`, `rest`), Wiederholungen, Gewicht, Dauer |
 | `garmin_daily` | Tageswerte: Readiness, Schlaf, HRV, Erholungszeit, Belastung (JSON) |
 | `garmin_activities` | Garmin-Aktivitäten: Typ, Name, Beginn, Dauer, Ø-/Max-Puls, Rohdaten |
+| `manual_activities` | Einheiten ohne Uhr (Ski, Klettern, Wandern, Sonstiges): Datum (Wiener Tag), Art, Minuten, RPE, Notiz. Angelegt und korrigiert über App und Coach-Chat (MCP) |
 | `settings` | Schlüssel-Wert: Wetter-Standort, Schwellen-Abweichungen |
 | `seed_marks` | Welche einmaligen Migrationen schon gelaufen sind (Marke je Migration) |
 

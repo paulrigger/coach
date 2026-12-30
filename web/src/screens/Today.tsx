@@ -197,11 +197,12 @@ function DoneCard({ done, onOpen }: { done: DoneToday[]; onOpen?: (uuid: string)
             onClick={onOpen && d.workout_id ? () => onOpen(d.uuid) : undefined} role={onOpen && d.workout_id ? 'button' : undefined}>
             <span className="display done-name">{d.name}</span>
             <span className="mono small">
-              {[`${hhmm(d.started_at)}–${hhmm(d.finished_at)}`, `${d.minutes} MIN`, d.rpe !== null ? `RPE ${d.rpe}` : null,
+              {[d.watch === 'manual' ? null : `${hhmm(d.started_at)}–${hhmm(d.finished_at)}`, `${d.minutes} MIN`, d.rpe !== null ? `RPE ${d.rpe}` : null,
                 d.stars ? '★'.repeat(d.stars) : null, d.hard ? 'HART' : null].filter(Boolean).join(' · ')}
             </span>
-            <span className={`mono small done-watch ${d.watch === 'linked' ? 'ok' : d.watch === 'pending' ? '' : 'no'}`}>
+            <span className={`mono small done-watch ${d.watch === 'linked' ? 'ok' : d.watch === 'none' ? 'no' : ''}`}>
               {d.watch === 'linked' ? `MIT UHR${d.avg_hr ? ` · Ø ${d.avg_hr} BPM` : ''}`
+                : d.watch === 'manual' ? 'MANUELL · OHNE UHR'
                 : d.watch === 'pending' ? 'UHR AUSSTEHEND · WIRD NACH SYNC ZUGEORDNET' : 'OHNE UHR AUFGEZEICHNET'}
             </span>
             {onOpen && d.workout_id ? <span className="mono small done-more">DETAILS →</span> : null}

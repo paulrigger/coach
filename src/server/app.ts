@@ -4,6 +4,8 @@ import { createReadStream, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from './db.ts';
 import { speechFile } from './speech.ts';
+import { createManual, deleteManual, listManual, updateManual } from './manual.ts';
+import type { ManualInput } from '../shared/manual.ts';
 import { loadSessionDetail } from './detail.ts';
 import { registerAuth, type AuthConfig } from './auth.ts';
 import { lastEntries, listGarminOnly, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout, deleteSession, updateWorkoutContent } from './service.ts';
@@ -190,6 +192,23 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   });
 
   app.get('/api/sessions', async () => listSessions(db));
+
+  // Manuelle Einheiten (Ski, Klettern …): App und Coach-Chat (MCP) ändern dieselben Einträge.
+  app.get<{ Querystring: { days?: string } }>('/api/manual', async (req) => listManual(db, Number(req.query.days) || 60));
+  app.post('/api/manual', async (req, reply) => {
+    const r = createManual(db, (req.body ?? {}) as Partial<ManualInput>);
+    if (!r.ok) return reply.code(400).send({ error: r.errors.join('; ') });
+    return { ok: true, id: r.id };
+  });
+  app.put<{ Params: { id: string } }>('/api/manual/:id', async (req, reply) => {
+    const r = updateManual(db, Number(req.params.id), (req.body ?? {}) as Partial<ManualInput>);
+    if (!r.ok) return reply.code(r.notFound ? 404 : 400).send({ error: r.errors.join('; ') });
+    return { ok: true };
+  });
+  app.delete<{ Params: { id: string } }>('/api/manual/:id', async (req, reply) => {
+    if (!deleteManual(db, Number(req.params.id))) return reply.code(404).send({ error: 'not found' });
+    return { ok: true };
+  });
 
   app.get<{ Params: { uuid: string } }>('/api/sessions/:uuid/detail', async (req, reply) => {
     const d = loadSessionDetail(db, req.params.uuid);
