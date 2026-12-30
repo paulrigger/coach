@@ -87,8 +87,8 @@ export const api = {
     }
   },
 
-  async weather(): Promise<WeatherInfo> {
-    return call<WeatherInfo>('GET', '/api/weather');
+  async weather(fresh = false): Promise<WeatherInfo> {
+    return call<WeatherInfo>('GET', `/api/weather${fresh ? '?fresh=1' : ''}`);
   },
 
   async suggestions(location: DayLocation, reroll = false, carry: number[] = []): Promise<Suggestion> {

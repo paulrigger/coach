@@ -433,3 +433,7 @@ textarea { resize: vertical; }
 .sets-name .display { font-size: 0.95rem; line-height: 1.1; overflow-wrap: anywhere; }
 .sets-num { font-size: 0.95rem; min-width: 0; white-space: nowrap; }
 .garmin-refresh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.panel-head { display: flex; align-items: stretch; }
+.panel-head > .panel-row { flex: 1; min-width: 0; }
+.panel-refresh { min-width: 44px; min-height: 48px; background: none; border: 0; border-left: 1px solid var(--border-hairline); color: inherit; font-size: 20px; line-height: 1; }
+.panel-refresh:disabled { opacity: 0.5; }

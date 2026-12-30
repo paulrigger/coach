@@ -154,7 +154,8 @@ export function App() {
       <main className="content">
         {view.name === 'today' && (
           <Today boot={boot} open={(w) => setView({ name: 'detail', workout: w })}
-            resume={resume} onResume={() => resume && setView({ name: 'run', uuid: resume.uuid })} refreshKey={tick} wx={wx} />
+            resume={resume} onResume={() => resume && setView({ name: 'run', uuid: resume.uuid })} refreshKey={tick} wx={wx}
+            onWxRefresh={() => api.weather(true).then(setWx).catch(() => {})} />
         )}
         {view.name === 'workouts' && <WorkoutList boot={boot} open={(w) => setView({ name: 'detail', workout: w })} onChanged={reloadBoot} />}
         {view.name === 'detail' && (

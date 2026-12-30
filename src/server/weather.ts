@@ -6,12 +6,12 @@ const CACHE_MS = 30 * 60_000;
 const cache = new Map<string, { at: number; data: WeatherNow }>();
 
 /** Aktuelles Wetter plus Sonnenauf-/untergang am Ort. Fehler → letzter Stand oder null (nie werfen). */
-export async function getWeather(place: { lat: number; lon: number }, nowMs = Date.now()): Promise<WeatherNow | null> {
+export async function getWeather(place: { lat: number; lon: number }, nowMs = Date.now(), force = false): Promise<WeatherNow | null> {
   if (process.env.WEATHER === '0') return null; // Tests und Betrieb ohne Netz
   const { lat, lon } = place;
   const key = `${lat},${lon}`;
   const hit = cache.get(key);
-  if (hit && nowMs - hit.at < CACHE_MS) return hit.data;
+  if (!force && hit && nowMs - hit.at < CACHE_MS) return hit.data;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
     '&current=temperature_2m,weather_code,wind_speed_10m,precipitation' +
     '&hourly=precipitation_probability,temperature_2m,weather_code&daily=sunrise,sunset&forecast_days=1&timeformat=unixtime&timezone=Europe%2FVienna';

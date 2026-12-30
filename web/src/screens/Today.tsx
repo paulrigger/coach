@@ -18,6 +18,7 @@ interface Props {
   onResume: () => void;
   refreshKey: number;
   wx: WeatherInfo | null;
+  onWxRefresh: () => Promise<void>;
 }
 
 /** Garmin kompakt: eine Zeile mit den drei Werten. Antippen klappt Begründung und Belastungsfokus auf. */
@@ -46,6 +47,7 @@ function GarminPanel({ s, cachedNote, onRefresh }: { s: Suggestion; cachedNote: 
   const off = items?.find((l) => l.status !== 'within');
   return (
     <section className={`panel garmin-panel ${g.stale || !g.available ? 'stale' : ''} ${open ? 'open' : ''}`}>
+      <div className="panel-head">
       <button className="panel-row mono" onClick={() => setOpen(!open)} aria-expanded={open}>
         {g.available ? (
           <span className="panel-vals">
@@ -57,6 +59,8 @@ function GarminPanel({ s, cachedNote, onRefresh }: { s: Suggestion; cachedNote: 
         ) : <span className="panel-vals">KEINE GARMIN-DATEN</span>}
         <span className="panel-toggle">{open ? '−' : '+'}</span>
       </button>
+      <button className="panel-refresh" onClick={refresh} disabled={busy} aria-label="Garmin aktualisieren" title="Garmin aktualisieren">{busy ? '…' : '↻'}</button>
+      </div>
       {open && (
         <div className="panel-more">
           {(g.available || cachedNote) && (
@@ -65,10 +69,7 @@ function GarminPanel({ s, cachedNote, onRefresh }: { s: Suggestion; cachedNote: 
               {cachedNote && <span className="dim">{cachedNote}</span>}
             </div>
           )}
-          <div className="garmin-refresh">
-            <button className="btn btn-small" onClick={refresh} disabled={busy}>{busy ? 'LÄDT …' : 'GARMIN AKTUALISIEREN'}</button>
-            {msg && <span className="mono small dim">{msg}</span>}
-          </div>
+          {msg && <p className="mono small dim">{msg}</p>}
           <p className="garmin-reason">{s.reason}.</p>
           {items && (
             <div className="load-focus">
@@ -97,8 +98,9 @@ function GarminPanel({ s, cachedNote, onRefresh }: { s: Suggestion; cachedNote: 
 }
 
 /** Wetter kompakt: Symbol, Temperatur, Regen, Draußen-Urteil. Antippen zeigt den Rest des Tages stündlich. */
-function WeatherPanel({ wx }: { wx: WeatherInfo }) {
+function WeatherPanel({ wx, onRefresh }: { wx: WeatherInfo; onRefresh: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   if (!wx.data) return null;
   const d = wx.data;
   const wl = wmoLabel(d.code);
@@ -109,6 +111,7 @@ function WeatherPanel({ wx }: { wx: WeatherInfo }) {
   const hours = d.hours ?? [];
   return (
     <section className={`panel weather-panel ${ok ? 'ok' : ''} ${open ? 'open' : ''}`}>
+      <div className="panel-head">
       <button className="panel-row mono" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="panel-vals">
           <span className="wx-chip"><WxIcon kind={wl.icon} /> {Math.round(d.tempC)}°</span>
@@ -118,6 +121,9 @@ function WeatherPanel({ wx }: { wx: WeatherInfo }) {
         </span>
         <span className="panel-toggle">{open ? '−' : '+'}</span>
       </button>
+      <button className="panel-refresh" disabled={busy} aria-label="Wetter aktualisieren" title="Wetter aktualisieren"
+        onClick={async () => { setBusy(true); try { await onRefresh(); } finally { setBusy(false); } }}>{busy ? '…' : '↻'}</button>
+      </div>
       {open && (
         <div className="panel-more">
           <div className="mono small">{wl.label} · WIND {Math.round(d.windKmh)} KM/H{!ok ? ` · ${wx.outdoor.reasons.join(' · ').toUpperCase()}` : ''}</div>
@@ -265,7 +271,7 @@ function CarryPrompt({ boot, initial, confirmed, onDone, onEdit }: {
   );
 }
 
-export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
+export function Today({ boot, open, resume, onResume, refreshKey, wx, onWxRefresh }: Props) {
   const [s, setS] = useState<Suggestion | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -325,7 +331,7 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
           <CarryPrompt key={String(place.carryConfirmed)} boot={boot} initial={place.carry} confirmed={place.carryConfirmed} onDone={doneCarry} onEdit={editCarry} />
         )}</div>}
       {s && <GarminPanel s={s} cachedNote={boot.cached || s.cached ? 'OFFLINE · STAND VOM GERÄT' : ''} onRefresh={() => void load()} />}
-      {wx && <WeatherPanel wx={wx} />}
+      {wx && <WeatherPanel wx={wx} onRefresh={onWxRefresh} />}
 
       {resume && (
         <button className="resume" onClick={onResume}>

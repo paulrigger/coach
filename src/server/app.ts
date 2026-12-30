@@ -141,9 +141,9 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   });
 
   // Wetter für die Anzeige (Kopfzeile, Heute) und die Draußen-Regel.
-  app.get('/api/weather', async () => {
+  app.get<{ Querystring: { fresh?: string } }>('/api/weather', async (req) => {
     const place = getWeatherPlace(db);
-    const data = await getWeather(place);
+    const data = await getWeather(place, Date.now(), req.query.fresh === '1');
     return { configured: true, place, data, outdoor: outdoorCheck(data, Date.now(), 30) };
   });
 
