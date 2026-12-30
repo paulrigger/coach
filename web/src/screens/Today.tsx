@@ -21,8 +21,24 @@ interface Props {
 }
 
 /** Garmin kompakt: eine Zeile mit den drei Werten. Antippen klappt Begründung und Belastungsfokus auf. */
-function GarminPanel({ s, cachedNote }: { s: Suggestion; cachedNote: string }) {
+function GarminPanel({ s, cachedNote, onRefresh }: { s: Suggestion; cachedNote: string; onRefresh: () => void }) {
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const refresh = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.garminRefresh();
+      setMsg(r.status === 'ok' ? `Aktualisiert · ${r.activities} Aktivitäten, ${r.matched} zugeordnet`
+        : r.status === 'off' ? 'Garmin ist aus' : 'Keine neuen Daten');
+      onRefresh();
+    } catch {
+      setMsg('Aktualisieren nur mit Verbindung');
+    } finally {
+      setBusy(false);
+    }
+  };
   const word = { below: 'ZU GERING', within: 'IM ZIEL', above: 'ZU HOCH' } as const;
   const g = s.garmin;
   const items = g.load;
@@ -49,6 +65,10 @@ function GarminPanel({ s, cachedNote }: { s: Suggestion; cachedNote: string }) {
               {cachedNote && <span className="dim">{cachedNote}</span>}
             </div>
           )}
+          <div className="garmin-refresh">
+            <button className="btn btn-small" onClick={refresh} disabled={busy}>{busy ? 'LÄDT …' : 'GARMIN AKTUALISIEREN'}</button>
+            {msg && <span className="mono small dim">{msg}</span>}
+          </div>
           <p className="garmin-reason">{s.reason}.</p>
           {items && (
             <div className="load-focus">
@@ -304,7 +324,7 @@ export function Today({ boot, open, resume, onResume, refreshKey, wx }: Props) {
         {place.location === 'away' && (
           <CarryPrompt key={String(place.carryConfirmed)} boot={boot} initial={place.carry} confirmed={place.carryConfirmed} onDone={doneCarry} onEdit={editCarry} />
         )}</div>}
-      {s && <GarminPanel s={s} cachedNote={boot.cached || s.cached ? 'OFFLINE · STAND VOM GERÄT' : ''} />}
+      {s && <GarminPanel s={s} cachedNote={boot.cached || s.cached ? 'OFFLINE · STAND VOM GERÄT' : ''} onRefresh={() => void load()} />}
       {wx && <WeatherPanel wx={wx} />}
 
       {resume && (

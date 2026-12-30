@@ -131,6 +131,15 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
     return suggestions(db, { location, carry, reroll: req.query.reroll === '1', weather });
   });
 
+  // Garmin sofort abrufen (Knopf „Garmin aktualisieren“): umgeht den 30-Minuten-Takt.
+  app.post('/api/garmin/refresh', async (_req, reply) => {
+    try {
+      return await refreshGarmin(db, new Date(), { force: true });
+    } catch {
+      return reply.code(502).send({ error: 'garmin' });
+    }
+  });
+
   // Wetter für die Anzeige (Kopfzeile, Heute) und die Draußen-Regel.
   app.get('/api/weather', async () => {
     const place = getWeatherPlace(db);

@@ -432,3 +432,4 @@ textarea { resize: vertical; }
 .sets-name { min-width: 0; }
 .sets-name .display { font-size: 0.95rem; line-height: 1.1; overflow-wrap: anywhere; }
 .sets-num { font-size: 0.95rem; min-width: 0; white-space: nowrap; }
+.garmin-refresh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }

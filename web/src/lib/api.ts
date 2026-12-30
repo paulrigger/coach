@@ -132,4 +132,5 @@ export const api = {
   deleteWorkout: (id: number) => call<{ ok: true }>('DELETE', `/api/workouts/${id}`),
   deleteSession: (uuid: string) => call<{ ok: true }>('DELETE', `/api/sessions/${uuid}`),
   sessionDetail: (uuid: string) => call<SessionDetail>('GET', `/api/sessions/${uuid}/detail`),
+  garminRefresh: () => call<{ status: 'off' | 'fresh' | 'backoff' | 'ok'; date?: string; activities?: number; matched?: number }>('POST', '/api/garmin/refresh'),
 };
