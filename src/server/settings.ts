@@ -1,5 +1,6 @@
-// Einstellungen in der Datenbank (Schlüssel/Wert als JSON). Derzeit: Standort fürs Wetter.
+// Einstellungen in der Datenbank (Schlüssel/Wert als JSON). Derzeit: Standort fürs Wetter, MyWhoosh-Zugang.
 import type { Db } from './db.ts';
+import type { MyWhooshCreds } from './mywhoosh.ts';
 
 export interface WeatherPlace {
   name: string;
@@ -41,6 +42,24 @@ export function getWeatherPlace(db: Db, env: NodeJS.ProcessEnv = process.env): W
 
 export function setWeatherPlace(db: Db, p: { name: string; lat: number; lon: number }) {
   setSetting(db, 'weather_place', { name: p.name.trim(), lat: Math.round(p.lat * 1e4) / 1e4, lon: Math.round(p.lon * 1e4) / 1e4 });
+}
+
+/** MyWhoosh-Zugang: Einstellung > .env. Das Passwort verlässt den Server nie. */
+export function getMyWhoosh(db: Db, env: NodeJS.ProcessEnv = process.env): { creds: MyWhooshCreds | null; source: 'setting' | 'env' | null } {
+  const s = getSetting<MyWhooshCreds>(db, 'mywhoosh');
+  if (s && typeof s.username === 'string' && typeof s.password === 'string' && s.username && s.password) {
+    return { creds: { username: s.username, password: s.password }, source: 'setting' };
+  }
+  if (env.MYWHOOSH_USERNAME && env.MYWHOOSH_PASSWORD) {
+    return { creds: { username: env.MYWHOOSH_USERNAME, password: env.MYWHOOSH_PASSWORD }, source: 'env' };
+  }
+  return { creds: null, source: null };
+}
+
+/** Speichern (username + password) oder null = Einstellung entfernen (dann gilt wieder die .env). */
+export function setMyWhoosh(db: Db, c: MyWhooshCreds | null) {
+  if (c) setSetting(db, 'mywhoosh', { username: c.username.trim(), password: c.password });
+  else db.prepare("DELETE FROM settings WHERE key = 'mywhoosh'").run();
 }
 
 /** Ortssuche über Open-Meteo Geocoding (gratis, ohne Schlüssel). Fehler → leere Liste. */

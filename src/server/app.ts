@@ -11,9 +11,9 @@ import { registerAuth, type AuthConfig } from './auth.ts';
 import { lastEntries, listGarminOnly, listSessions, loadBootstrap, suggestions, syncSessions, deleteWorkout, deleteSession, updateWorkoutContent } from './service.ts';
 import type { WorkoutEdit } from '../shared/edit.ts';
 import { refreshGarmin } from './garmin.ts';
-import { buildPayload, isBikeWorkout, mywhooshConfigured, uploadToMyWhoosh } from './mywhoosh.ts';
+import { buildPayload, forgetMyWhooshSession, isBikeWorkout, mywhooshConfigured, testMyWhooshLogin, uploadToMyWhoosh } from './mywhoosh.ts';
 import { getWeather } from './weather.ts';
-import { geocode, getWeatherPlace, setWeatherPlace, validPlace } from './settings.ts';
+import { geocode, getMyWhoosh, getWeatherPlace, setMyWhoosh, setWeatherPlace, validPlace } from './settings.ts';
 import { whereIs } from './where.ts';
 import { applyPlanDates, checkTransfer, exportTransfer, importTransfer, listPlans, setPlanStatus } from './transfer.ts';
 import { viennaDay } from '../shared/activity.ts';
@@ -166,6 +166,32 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
     return { weatherPlace: getWeatherPlace(db) };
   });
 
+  // MyWhoosh-Zugang: Benutzername wird angezeigt, das Passwort nie zurückgegeben.
+  const myWhooshStatus = () => {
+    const m = getMyWhoosh(db);
+    return { configured: m.creds !== null, source: m.source, username: m.creds?.username ?? null };
+  };
+  app.get('/api/settings/mywhoosh', async () => myWhooshStatus());
+  app.put<{ Body: { username?: unknown; password?: unknown } }>('/api/settings/mywhoosh', async (req, reply) => {
+    const u = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    const p = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!u && !p) { setMyWhoosh(db, null); forgetMyWhooshSession(); return myWhooshStatus(); }
+    if (!u || !p || u.length > 200 || p.length > 200) return reply.code(400).send({ error: 'Benutzername und Passwort angeben' });
+    setMyWhoosh(db, { username: u, password: p });
+    forgetMyWhooshSession();
+    return myWhooshStatus();
+  });
+  app.post('/api/settings/mywhoosh/test', async (_req, reply) => {
+    const creds = getMyWhoosh(db).creds;
+    if (!creds) return reply.code(400).send({ error: 'Kein MyWhoosh-Zugang eingetragen' });
+    try {
+      await testMyWhooshLogin(creds);
+      return { ok: true };
+    } catch (e) {
+      return reply.code(502).send({ error: e instanceof Error ? e.message : 'Anmeldung fehlgeschlagen' });
+    }
+  });
+
   app.get<{ Querystring: { q?: string } }>('/api/geocode', async (req) => ({ results: await geocode(req.query.q ?? '') }));
 
   // Austausch (Phase 3): Export, Vorschau, Import. Import legt alles als Entwurf an.
@@ -233,17 +259,19 @@ export function buildApp(db: Db, opts: { auth: AuthConfig | null; webDir?: strin
   app.get<{ Params: { id: string } }>('/api/workouts/:id/mywhoosh', async (req, reply) => {
     const w = findWorkout(Number(req.params.id));
     if (!w) return reply.code(404).send({ error: 'not found' });
-    if (!isBikeWorkout(w, bikeIds())) return { configured: mywhooshConfigured(), translatable: false, problems: [NOT_BIKE], seconds: 0, payload: null };
+    const configured = mywhooshConfigured(getMyWhoosh(db).creds);
+    if (!isBikeWorkout(w, bikeIds())) return { configured, translatable: false, problems: [NOT_BIKE], seconds: 0, payload: null };
     const { payload, problems, time } = buildPayload('PREVIEW', w);
-    return { configured: mywhooshConfigured(), translatable: payload !== null, problems, seconds: time, payload };
+    return { configured, translatable: payload !== null, problems, seconds: time, payload };
   });
   app.post<{ Params: { id: string } }>('/api/workouts/:id/mywhoosh', async (req, reply) => {
     const w = findWorkout(Number(req.params.id));
     if (!w) return reply.code(404).send({ error: 'not found' });
     if (!isBikeWorkout(w, bikeIds())) return reply.code(400).send({ error: NOT_BIKE });
-    if (!mywhooshConfigured()) return reply.code(503).send({ error: 'MYWHOOSH_USERNAME und MYWHOOSH_PASSWORD fehlen in der .env' });
+    const creds = getMyWhoosh(db).creds;
+    if (!creds) return reply.code(503).send({ error: 'MyWhoosh-Zugang fehlt: unter Einstellungen → MyWhoosh eintragen' });
     try {
-      return await uploadToMyWhoosh(w);
+      return await uploadToMyWhoosh(w, creds);
     } catch (e) {
       return reply.code(502).send({ error: e instanceof Error ? e.message : 'Upload fehlgeschlagen' });
     }

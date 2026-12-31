@@ -2,7 +2,10 @@ import type { Workout } from '../shared/types.ts';
 
 // Minimaler MyWhoosh-Uploader: nur Anmelden und eine Radeinheit hochladen.
 // Inoffiziell (kein öffentliches API). Keine Lösch-, Registrierungs- oder Profil-Funktionen.
-// Zugangsdaten nur aus der .env (MYWHOOSH_USERNAME, MYWHOOSH_PASSWORD), nie im Repo, nie im Log.
+// Zugangsdaten kommen als Parameter: aus den Einstellungen (SQLite) oder der .env (MYWHOOSH_USERNAME/PASSWORD).
+// Nie im Repo, nie im Log, nie in einer Antwort an den Client.
+
+export interface MyWhooshCreds { username: string; password: string }
 
 const LOGIN_URL = 'https://services.mywhoosh.com/http-service/api/login';
 const UPLOAD_URL = 'https://coaching.mywhoosh.com/api/v2/client/custom-workout-upload';
@@ -118,22 +121,25 @@ export function buildPayload(whooshId: string, w: Workout): { payload: unknown |
 
 // ---------- Netzwerk ----------
 
-interface Session { accessToken: string; whooshId: string; expiresAt: number }
+interface Session { user: string; accessToken: string; whooshId: string; expiresAt: number }
 let session: Session | null = null;
 
 /** Nur Radeinheiten (Kickr, Gravel, MTB) gehen an MyWhoosh – Rudern & Co. nicht, auch wenn sie Zonen tragen. */
 export const isBikeWorkout = (w: Workout, bikeIds: Set<number>) =>
   w.category === 'cardio' && w.runs_on !== 'free' && w.runs_on !== 'garmin' && w.equipment_ids.some((id) => bikeIds.has(id));
 
-export const mywhooshConfigured = () => !!process.env.MYWHOOSH_USERNAME && !!process.env.MYWHOOSH_PASSWORD;
+export const mywhooshConfigured = (creds: MyWhooshCreds | null) => !!creds;
 
-async function login(): Promise<Session> {
+/** Nach Änderung der Zugangsdaten: gemerkte Anmeldung verwerfen. */
+export function forgetMyWhooshSession() { session = null; }
+
+async function login(creds: MyWhooshCreds): Promise<Session> {
   const res = await fetch(LOGIN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
     body: JSON.stringify({
-      Username: process.env.MYWHOOSH_USERNAME,
-      Password: process.env.MYWHOOSH_PASSWORD,
+      Username: creds.username,
+      Password: creds.password,
       Platform: 'Android',
       Action: 1001,
       CorrelationId: crypto.randomUUID(),
@@ -145,18 +151,23 @@ async function login(): Promise<Session> {
   const data = (await res.json().catch(() => ({}))) as Record<string, any>;
   if (!res.ok || !data.Success) throw new Error(`MyWhoosh-Anmeldung fehlgeschlagen (HTTP ${res.status})`);
   // Token gilt nicht ewig: nach 1 h neu anmelden.
-  return { accessToken: data.AccessToken, whooshId: String(data.WhooshId), expiresAt: Date.now() + 3600_000 };
+  return { user: creds.username, accessToken: data.AccessToken, whooshId: String(data.WhooshId), expiresAt: Date.now() + 3600_000 };
 }
 
-async function currentSession(): Promise<Session> {
-  if (!session || session.expiresAt < Date.now()) session = await login();
+/** Nur prüfen, ob die Anmeldung klappt (Einstellungen → „Prüfen“). Fehlertext ohne Zugangsdaten. */
+export async function testMyWhooshLogin(creds: MyWhooshCreds): Promise<void> {
+  await login(creds);
+}
+
+async function currentSession(creds: MyWhooshCreds): Promise<Session> {
+  if (!session || session.user !== creds.username || session.expiresAt < Date.now()) session = await login(creds);
   return session;
 }
 
 /** Hochladen. Bei 401 einmal neu anmelden. */
-export async function uploadToMyWhoosh(w: Workout): Promise<{ ok: true; response: unknown }> {
+export async function uploadToMyWhoosh(w: Workout, creds: MyWhooshCreds): Promise<{ ok: true; response: unknown }> {
   const build = (s: Session) => buildPayload(s.whooshId, w);
-  let s = await currentSession();
+  let s = await currentSession(creds);
   let { payload, problems } = build(s);
   if (!payload) throw new Error(`Nicht übersetzbar: ${problems.join(', ') || 'keine Schritte'}`);
 
@@ -170,7 +181,7 @@ export async function uploadToMyWhoosh(w: Workout): Promise<{ ok: true; response
   let res = await send(s);
   if (res.status === 401) {
     session = null;
-    s = await currentSession();
+    s = await currentSession(creds);
     ({ payload } = build(s));
     res = await send(s);
   }

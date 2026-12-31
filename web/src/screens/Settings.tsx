@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { EQUIPMENT_CATEGORIES, type Bootstrap, type Equipment, type EquipmentCategory } from '../../../src/shared/types.ts';
-import { api, type GeoResult, type WeatherPlace } from '../lib/api.ts';
+import { api, type GeoResult, type MyWhooshStatus, type WeatherPlace } from '../lib/api.ts';
 import { autoPortable, isPortable } from '../../../src/shared/place.ts';
 import { audioPrefs, musicPref, type MusicMode, germanVoices, speak, speakWith, unlockAudio, voicePref } from '../lib/device.ts';
 import { VoiceProbe } from './VoiceProbe.tsx';
@@ -56,6 +56,57 @@ function WeatherPlaceSection({ offline, onSaved }: { offline: boolean; onSaved: 
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/** MyWhoosh-Zugang für den Upload von Radeinheiten. Gespeichert auf dem Server; die .env bleibt als Ersatz. */
+function MyWhooshSection({ offline }: { offline: boolean }) {
+  const [st, setSt] = useState<MyWhooshStatus | null>(null);
+  const [user, setUser] = useState('');
+  const [pass, setPass] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.myWhoosh().then(setSt).catch(() => {}); }, []);
+
+  const run = async (fn: () => Promise<string>) => {
+    setBusy(true);
+    setMsg(null);
+    try { setMsg(await fn()); } catch (e) { setMsg(e instanceof Error ? e.message : 'Fehler'); } finally { setBusy(false); }
+  };
+  const save = () => run(async () => {
+    setSt(await api.setMyWhoosh({ username: user, password: pass }));
+    setUser('');
+    setPass('');
+    return 'Gespeichert.';
+  });
+  const test = () => run(async () => { await api.testMyWhoosh(); return 'Anmeldung funktioniert.'; });
+  const remove = () => run(async () => {
+    setSt(await api.setMyWhoosh({ username: '', password: '' }));
+    return 'Entfernt. Gilt wieder die .env, falls dort etwas steht.';
+  });
+  const srcText = st?.source === 'setting' ? 'GESPEICHERT' : st?.source === 'env' ? 'AUS .ENV' : 'NICHT EINGETRAGEN';
+
+  return (
+    <section className="stack pad settings-block">
+      <div className="mono label">MYWHOOSH</div>
+      <div className="place-now">
+        <span className="display">{st?.username ?? '—'}</span>
+        <span className="mono small dim">{srcText}</span>
+      </div>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <input placeholder="Benutzername / E-Mail" value={user} onChange={(e) => setUser(e.target.value)}
+          autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={offline || busy} />
+        <input type="password" placeholder="Passwort" value={pass} onChange={(e) => setPass(e.target.value)}
+          autoComplete="current-password" disabled={offline || busy} />
+        <button className="btn btn-small btn-ghost" type="submit" disabled={offline || busy || !user.trim() || !pass}>SPEICHERN</button>
+      </form>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <button className="link mono" onClick={test} disabled={offline || busy || !st?.configured}>▶ ANMELDUNG PRÜFEN</button>
+        {st?.source === 'setting' && <button className="link mono danger-link" onClick={remove} disabled={offline || busy}>ENTFERNEN</button>}
+      </div>
+      {msg && <p className="mono small dim">{msg}</p>}
+      <p className="mono small dim">Das Passwort wird nur auf dem Server gespeichert und nie wieder angezeigt.</p>
     </section>
   );
 }
@@ -249,6 +300,7 @@ export function Settings({ boot, reload, onLogout }: Props) {
   return (
     <div className="screen">
       <WeatherPlaceSection offline={offline} onSaved={reload} />
+      <MyWhooshSection offline={offline} />
       <AudioSection />
       <VoiceProbe />
       <h1 className="display huge pad-x">GERÄTE</h1>

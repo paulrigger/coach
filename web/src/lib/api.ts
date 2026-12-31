@@ -19,6 +19,8 @@ export interface PlanView { id: number; name: string; valid_from: string | null;
 
 export interface WeatherPlace { name: string; lat: number; lon: number; source: 'setting' | 'env' | 'default' }
 export interface GeoResult { name: string; detail: string; lat: number; lon: number }
+/** MyWhoosh-Zugang: nur Anzeige, das Passwort kommt nie vom Server zurück. */
+export interface MyWhooshStatus { configured: boolean; source: 'setting' | 'env' | null; username: string | null }
 
 export interface WeatherInfo {
   configured: boolean;
@@ -114,6 +116,9 @@ export const api = {
   where: () => call<{ home: boolean }>('GET', '/api/where'),
   settings: () => call<{ weatherPlace: WeatherPlace }>('GET', '/api/settings'),
   setWeatherPlace: (p: { name: string; lat: number; lon: number }) => call<{ weatherPlace: WeatherPlace }>('PUT', '/api/settings/weather-place', p),
+  myWhoosh: () => call<MyWhooshStatus>('GET', '/api/settings/mywhoosh'),
+  setMyWhoosh: (c: { username: string; password: string }) => call<MyWhooshStatus>('PUT', '/api/settings/mywhoosh', c),
+  testMyWhoosh: () => call<{ ok: true }>('POST', '/api/settings/mywhoosh/test'),
   geocode: (q: string) => call<{ results: GeoResult[] }>('GET', `/api/geocode?q=${encodeURIComponent(q)}`),
 
   exportAll: () => call<Record<string, unknown>>('GET', '/api/export'),
